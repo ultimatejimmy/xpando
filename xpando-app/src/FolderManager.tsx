@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent,
 import { invoke } from "@tauri-apps/api/core";
 import { AppWindow, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { AppPicker } from "./AppPicker";
+import { t } from "./translations/useTranslation";
 
 /** Mirrors `xpando_core::folders`. */
 export type ScopeKind = "all" | "only" | "except" | "nowhere";
@@ -238,7 +239,7 @@ export function NewFolderButton({ onDone }: { onDone: (file: string | null) => v
     <>
       <button type="button" className="btn fm-new" onClick={() => setOpen(true)}>
         <FolderPlus size={16} aria-hidden="true" />
-        New folder
+        {t("folder.new")}
       </button>
       {open && <NewFolderDialog onClose={() => setOpen(false)} onDone={onDone} />}
     </>
@@ -268,9 +269,9 @@ function NewFolderDialog({ onClose, onDone }: { onClose: () => void; onDone: (fi
   }
 
   return (
-    <Dialog title="New folder" labelId={titleId} dialog={dialog}>
+    <Dialog title={t("folder.new")} labelId={titleId} dialog={dialog}>
       <form onSubmit={submit} className="fm-form">
-        <label htmlFor={fieldId}>Folder name</label>
+        <label htmlFor={fieldId}>{t("folder.name")}</label>
         <input
           id={fieldId}
           className="field"
@@ -281,16 +282,16 @@ function NewFolderDialog({ onClose, onDone }: { onClose: () => void; onDone: (fi
           aria-describedby={`${fieldId}-help`}
         />
         <p id={`${fieldId}-help`} className="fm-help">
-          Letters, digits, spaces, “,”, “-” and “_”. It applies to all apps until you limit it under Folder options.
+          {t("folder.name_help")}
         </p>
         {error && <Problem message={error} />}
         <div className="fm-buttons">
           <button type="submit" className="btn btn-primary" disabled={busy || !name.trim()}>
             <Plus size={16} aria-hidden="true" />
-            Create folder
+            {t("folder.create")}
           </button>
           <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-            Cancel
+            {t("folder.cancel")}
           </button>
         </div>
       </form>

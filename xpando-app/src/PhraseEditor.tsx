@@ -25,6 +25,7 @@ import type { BodyMode } from "./RichLazy"; // xpando:richtext
 import { readClipboard } from "./clipboard"; // xpando:richtext
 import { isBlankHtml, listWords } from "./richtextUtil"; // xpando:richtext
 import type { RichHandle } from "./richtextUtil"; // xpando:richtext
+import { t } from "./translations/useTranslation";
 
 /** espanso's per-match options as the backend sends them (`null` = not set in the file). */
 export interface EditorOptions {
@@ -270,17 +271,17 @@ export function NewPhraseButton({
       <div className="new-phrase-row">
         <button type="button" className="btn btn-primary" onClick={onClick} disabled={disabled}>
           <Plus size={16} aria-hidden="true" />
-          New phrase
+          {t("new_phrase")}
         </button>
         <button
           type="button"
           className="btn"
           onClick={() => void fromClipboard()}
           disabled={disabled}
-          title="Start a new phrase with what you copied, keeping its formatting"
+          title={t("phrase.from_clipboard_title")}
         >
           <ClipboardPaste size={16} aria-hidden="true" />
-          From clipboard
+          {t("phrase.from_clipboard")}
         </button>
       </div>
       {message && (
@@ -875,10 +876,10 @@ export function PhraseEditor({
         void save(submitter?.dataset.where === "bottom" ? "bottom" : "top");
       }}
       onKeyDown={onFormKeyDown}
-      aria-label={phrase ? "Edit phrase" : "New phrase"}
+      aria-label={phrase ? "Edit phrase" : t("new_phrase")}
     >
       <div className="editor-head">
-        <h2 className="detail-title">{phrase ? `Edit “${phraseName(phrase)}”` : "New phrase"}</h2>
+        <h2 className="detail-title">{phrase ? `Edit “${phraseName(phrase)}”` : t("new_phrase")}</h2>
         {!(phrase && worksIn) && !(!phrase && newWorksIn) && (
           <p className="detail-meta editor-where">
             {phrase

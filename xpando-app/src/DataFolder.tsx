@@ -4,6 +4,7 @@ import { AlertTriangle, FolderInput, FolderOpen, RefreshCw, Settings as Settings
 import { UpdatesSection, type UpdatesApi } from "./Updates";
 import { ExpansionSection } from "./EnginePanels";
 import { SettingsGroup, SettingsRow } from "./SettingsParts";
+import { t } from "./translations/useTranslation";
 import "./data.css";
 
 /** A pasted path: surrounding spaces and quotes ("Copy as path" adds quotes) are removed. */
@@ -184,17 +185,17 @@ export function DataBanners({
         <div className="df-banner df-banner-warn" role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
           <div className="df-banner-body">
-            <strong>xpando cannot reach your data folder.</strong>
+            <strong>{t("data.unreachable")}</strong>
             <p>{problem}</p>
           </div>
           <div className="df-banner-actions">
             <button type="button" className="btn" onClick={onRetry}>
               <RefreshCw size={16} aria-hidden="true" />
-              Try again
+              {t("data.try_again")}
             </button>
             <button type="button" className="btn" onClick={onOpenSettings}>
               <SettingsIcon size={16} aria-hidden="true" />
-              Settings
+              {t("settings")}
             </button>
           </div>
         </div>
@@ -353,7 +354,7 @@ export function ImportDialog({
 
 export function SettingsButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="btn btn-icon" aria-label="Settings" title="Settings" onClick={onClick}>
+    <button type="button" className="btn btn-icon" aria-label={t("settings")} title={t("settings")} onClick={onClick}>
       <SettingsIcon size={18} aria-hidden="true" />
     </button>
   );
@@ -443,7 +444,7 @@ export function SettingsDialog({
   const close = () => dialog.ref.current?.close();
 
   return (
-    <Dialog title="Settings" dialog={dialog}>
+    <Dialog title={t("settings")} dialog={dialog}>
       {step.kind === "view" && (
         <>
           <SettingsGroup title="Data folder">

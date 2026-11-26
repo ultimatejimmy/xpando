@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ChartColumnBig, X } from "lucide-react";
 import { Dialog, useDialog } from "./FolderManager";
 import { SettingsGroup, SettingsRow, SwitchRow } from "./SettingsParts";
+import { t } from "./translations/useTranslation";
 import "./stats.css";
 
 type Range = "today" | "week" | "month" | "all";
@@ -554,7 +555,7 @@ function TypingTest({ onUse, onClose }: { onUse: (wpm: number) => void; onClose:
               Use this speed
             </button>
             <button type="button" className="btn" onClick={again}>
-              Try again
+              {t("data.try_again")}
             </button>
           </>
         )}
