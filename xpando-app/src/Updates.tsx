@@ -108,17 +108,17 @@ export function useUpdates(): UpdatesApi {
           if (manual || shown.current !== r.update.version) setLater(false);
           shown.current = r.update.version;
           setAvailable(r.update);
-          if (manual) setMessage(`Version ${r.update.version}${r.update.beta ? " (beta)" : ""} is available.`);
+          if (manual) setMessage(`La version ${r.update.version}${r.update.beta ? " (bêta)" : ""} est disponible.`);
         } else if (r.status === "up_to_date") {
           shown.current = null;
           setAvailable(null);
-          if (manual) setMessage("You have the newest version.");
+          if (manual) setMessage("Vous utilisez la dernière version.");
         } else if (r.status === "dev_build" && manual) {
-          setMessage("This is a development build, which does not check for updates.");
+          setMessage("Il s’agit d’une version de développement, qui ne recherche pas les mises à jour.");
         }
       } catch (e) {
         // Silent unless the user asked.
-        if (manual) setMessage(`Could not check for updates. ${describe(e)}`);
+        if (manual) setMessage(`Impossible de rechercher les mises à jour. ${describe(e)}`);
       } finally {
         busy.current = false;
         if (manual) setChecking(false);
@@ -218,28 +218,28 @@ function InstallStatus({ u }: { u: UpdatesApi }) {
   if (install.phase === "installed") {
     return (
       <p role="status">
-        Version {version} was downloaded, checked and installed. Close xpando and start it again to use it.
+        La version {version} a été téléchargée, vérifiée et installée. Fermez xpando puis relancez-le pour l’utiliser.
       </p>
     );
   }
   if (install.phase === "opened_page") {
     return (
       <p role="status">
-        This copy of xpando cannot update itself. The page for version {version} was opened in your browser; download
-        and install it from there.
+        Cette version d’xpando ne peut pas se mettre à jour automatiquement. La page de la version {version} a été
+        ouverte dans votre navigateur ; téléchargez-la et installez-la depuis cette page.
       </p>
     );
   }
   if (install.phase === "launched" || install.phase === "starting") {
-    return <p role="status">The installer is starting. xpando will close so the update can finish.</p>;
+    return <p role="status">Le programme d’installation démarre. xpando va se fermer pour terminer la mise à jour.</p>;
   }
   const pct = install.phase === "downloading" ? percent(install.done, install.total) : null;
   return (
     <div role="status">
       <p>
         {install.phase === "downloading"
-          ? `Downloading version ${version}${pct === null ? "..." : `... ${pct}%`}`
-          : "Checking the update's signature..."}
+          ? `Téléchargement de la version ${version}${pct === null ? "…" : `… ${pct} %`}`
+          : "Vérification de la signature de la mise à jour…"}
       </p>
       {install.phase === "downloading" && <progress className="up-progress" max={100} value={pct ?? undefined} />}
     </div>
@@ -253,17 +253,17 @@ export function UpdateBanner({ u }: { u: UpdatesApi }) {
   if (!available || (u.later && !installing)) return null;
   const can = u.state?.can_install ?? false;
   return (
-    <div className="df-banner up-banner" role="region" aria-label="Update available">
+    <div className="df-banner up-banner" role="region" aria-label="Mise à jour disponible">
       <ArrowUpCircle size={18} aria-hidden="true" />
       <div className="df-banner-body">
         {!installing && (
           <>
             <strong>
-              Version {available.version} is available
-              {available.beta && <span className="up-tag">Beta</span>}
+              La version {available.version} est disponible
+              {available.beta && <span className="up-tag">Bêta</span>}
             </strong>
             {available.beta && (
-              <p>This is an early version. It may have problems that finished versions do not.</p>
+              <p>Cette version préliminaire peut présenter des problèmes absents des versions finales.</p>
             )}
           </>
         )}
@@ -272,18 +272,18 @@ export function UpdateBanner({ u }: { u: UpdatesApi }) {
       {!installing && (
         <div className="df-banner-actions">
           <button type="button" className="btn btn-primary" onClick={() => void u.startInstall()}>
-            {can ? "Update now" : "Download"}
+            {can ? "Mettre à jour" : "Télécharger"}
           </button>
           <button type="button" className="btn" onClick={u.postpone}>
-            Later
+            Plus tard
           </button>
           <button type="button" className="btn btn-quiet" onClick={() => void u.skip()}>
-            Skip this version
+            Ignorer cette version
           </button>
         </div>
       )}
       {(install.phase === "error" || install.phase === "installed" || install.phase === "opened_page") && (
-        <button type="button" className="btn btn-icon" aria-label="Close this message" onClick={u.closeInstall}>
+        <button type="button" className="btn btn-icon" aria-label="Fermer ce message" onClick={u.closeInstall}>
           <X size={16} aria-hidden="true" />
         </button>
       )}
@@ -296,10 +296,10 @@ export function UpdatesSection({ u }: { u: UpdatesApi }) {
   const s = u.state;
   const installing = u.install.phase !== "idle" && u.install.phase !== "error";
   return (
-    <SettingsGroup title="Updates">
+    <SettingsGroup title="Mises à jour">
       <SettingsRow
         title={`Version ${s?.current ?? "..."}`}
-        help={s?.dev_build ? "Development build" : undefined}
+        help={s?.dev_build ? "Version de développement" : undefined}
         below={
           <>
             {u.message && (
@@ -314,22 +314,22 @@ export function UpdatesSection({ u }: { u: UpdatesApi }) {
       >
         {u.available && u.install.phase === "idle" && (
           <button type="button" className="btn btn-primary" onClick={() => void u.startInstall()}>
-            {s?.can_install ? "Update now" : "Download"}
+            {s?.can_install ? "Mettre à jour" : "Télécharger"}
           </button>
         )}
         <button type="button" className="btn" disabled={u.checking || installing} onClick={() => void u.check(true)}>
-          {u.checking ? "Checking..." : "Check for updates"}
+          {u.checking ? "Recherche en cours…" : "Rechercher des mises à jour"}
         </button>
       </SettingsRow>
       <SwitchRow
-        title="Check automatically every day"
+        title="Rechercher automatiquement chaque jour"
         checked={s?.auto_check ?? true}
         disabled={!s}
         onChange={(on) => void u.setPrefs(on, s?.beta ?? false)}
       />
       <SwitchRow
-        title="Get beta versions"
-        help="Early versions that may have problems."
+        title="Recevoir les versions bêta"
+        help="Versions préliminaires susceptibles de présenter des problèmes."
         checked={s?.beta ?? false}
         disabled={!s}
         onChange={(on) => void u.setPrefs(s?.auto_check ?? true, on)}

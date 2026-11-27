@@ -73,22 +73,22 @@ export function friendlyNames(exes: readonly string[], seen: readonly Program[] 
 
 function joinNames(names: string[]): string {
   if (names.length <= 3) return names.join(", ");
-  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  return `${names.slice(0, 2).join(", ")} et ${names.length - 2} autres`;
 }
 
-/** The sentence-sized answer to "Works in": All apps, Only Word, Outlook, and so on. */
+/** The sentence-sized answer to "S’applique à" : Toutes les applications, Uniquement Word, etc. */
 export function worksInLabel(w: WorksIn, seen: readonly Program[] = []): string {
   switch (w.kind) {
     case "all":
-      return "All apps";
+      return "Toutes les applications";
     case "apps":
-      return `Only ${joinNames(friendlyNames(w.exes, seen))}`;
+      return `Uniquement ${joinNames(friendlyNames(w.exes, seen))}`;
     case "custom":
-      return "Only some apps (set on its folder)";
+      return "Certaines applications uniquement (défini dans son dossier)";
     case "except":
-      return "All apps except some (set on its folder)";
+      return "Toutes les applications sauf certaines (défini dans son dossier)";
     case "nowhere":
-      return "Nowhere (its folder is not used)";
+      return "Aucune (dossier inutilisé)";
   }
 }
 

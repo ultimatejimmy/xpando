@@ -442,15 +442,15 @@ export function YamlEditor({
 
   const conflict = callError?.startsWith(CONFLICT_PREFIX) ?? false;
   const shown = validation?.indent_shift
-    ? `Valid. Indentation will be ${validation.indent_shift > 0 ? "increased" : "reduced"} by ${Math.abs(validation.indent_shift)} to fit the file.`
-    : "Valid";
+    ? `Valide. L’indentation sera ${validation.indent_shift > 0 ? "augmentée" : "réduite"} de ${Math.abs(validation.indent_shift)} pour correspondre au fichier.`
+    : "Valide";
 
   return (
-    <section className="ye" aria-label="Edit YAML">
+    <section className="ye" aria-label="Modifier le YAML">
       <div className="ye-head">
         <span className="ye-where">
           {file}
-          {mode === "entry" ? ` · from line ${firstLine}` : " · whole file"}
+          {mode === "entry" ? ` · à partir de la ligne ${firstLine}` : " · fichier entier"}
         </span>
         <label className="adv-switch">
           <input
@@ -460,13 +460,13 @@ export function YamlEditor({
             onChange={(e) => requestMode(e.target.checked ? "file" : "entry")}
           />
           <span className="adv-track" aria-hidden="true" />
-          <span>Whole file</span>
+          <span>Fichier entier</span>
         </label>
       </div>
       {mode === "file" && (
         <p className="ye-note">
-          You are editing every phrase and top-level key of this file. A phrase that disappears must
-          be confirmed.
+          Vous modifiez toutes les phrases et les clés de premier niveau de ce fichier. Toute phrase qui disparaît devra
+          être confirmée.
         </p>
       )}
 
@@ -505,7 +505,7 @@ export function YamlEditor({
             autoCapitalize="off"
             autoComplete="off"
             wrap="soft"
-            aria-label={mode === "entry" ? "YAML of this phrase" : "YAML of the whole file"}
+            aria-label={mode === "entry" ? "YAML de cette phrase" : "YAML du fichier entier"}
             aria-describedby={statusId}
             aria-invalid={err ? true : undefined}
             style={total > 0 ? { height: total + 16 } : undefined}
@@ -523,16 +523,16 @@ export function YamlEditor({
             {conflict && (
               <button type="button" className="btn" onClick={() => void reload()}>
                 <RefreshCw size={16} aria-hidden="true" />
-                Reload
+                Recharger
               </button>
             )}
           </span>
         ) : !textReady ? (
-          <span>Loading the file…</span>
+          <span>Chargement du fichier…</span>
         ) : pending || validation === null ? (
           <span className="ye-checking">
             <Loader2 size={14} aria-hidden="true" />
-            Checking…
+            Vérification…
           </span>
         ) : err ? (
           <span className="adv-status adv-bad">
@@ -540,30 +540,30 @@ export function YamlEditor({
             <span>
               {err.kind === "loses_phrases"
                 ? err.message
-                : `Line ${firstNumber + err.line - 1}, column ${err.column}: ${err.message}`}
+                : `Ligne ${firstNumber + err.line - 1}, colonne ${err.column} : ${err.message}`}
             </span>
             {err.kind !== "loses_phrases" && (
               <button type="button" className="ye-link" onClick={() => goTo(err.line, err.column)}>
-                Go to
+                Aller à
               </button>
             )}
           </span>
         ) : (
           <span className="adv-status adv-ok">
             <CheckCircle2 size={14} aria-hidden="true" />
-            <span>{changed ? shown : "Valid, no changes yet"}</span>
+            <span>{changed ? shown : "Valide, aucune modification"}</span>
           </span>
         )}
         {validation?.notice && !err && !callError && <p className="ye-sub">{validation.notice}</p>}
         {reloaded && !callError && (
-          <p className="ye-sub">The file was reloaded. Your edit is kept; it was checked against the new version.</p>
+          <p className="ye-sub">Le fichier a été rechargé. Vos modifications ont été conservées et vérifiées avec la nouvelle version.</p>
         )}
       </div>
 
       {lostKey !== null && err && (
         <div className="ye-loss">
           <p>
-            These phrases are in the file now but not in your text:
+            Ces phrases figurent actuellement dans le fichier, mais pas dans votre texte :
           </p>
           <ul>
             {err.lost.map((l, i) => (
@@ -576,30 +576,30 @@ export function YamlEditor({
               checked={lossConfirmed}
               onChange={(e) => setConfirmedLoss(e.target.checked ? lostKey : null)}
             />
-            <span>Remove these phrases from the file</span>
+            <span>Supprimer ces phrases du fichier</span>
           </label>
         </div>
       )}
 
       <p className="ye-hint">
-        Tab adds two spaces, Shift+Tab removes them. Ctrl+S saves. Esc leaves the editor.
+        Tab ajoute deux espaces, Maj+Tab les supprime. Ctrl+S enregistre. Échap ferme l’éditeur.
       </p>
 
       <div className="editor-buttons">
         <button type="button" className="btn btn-primary" disabled={!canSave} onClick={() => void save()}>
           <Save size={16} aria-hidden="true" />
-          {saving ? "Saving…" : "Save"}
+          {saving ? "Enregistrement…" : "Enregistrer"}
         </button>
         <button type="button" className="btn" onClick={requestClose} disabled={saving}>
-          Cancel
+          Annuler
         </button>
       </div>
 
       {askDiscard && (
         <ConfirmDialog
-          title="Discard your changes?"
-          confirmLabel="Discard"
-          cancelLabel="Keep editing"
+          title="Abandonner vos modifications ?"
+          confirmLabel="Abandonner"
+          cancelLabel="Continuer la modification"
           onConfirm={discardAndContinue}
           onClose={() => {
             setAskDiscard(null);
@@ -608,8 +608,8 @@ export function YamlEditor({
         >
           <p>
             {askDiscard === "close"
-              ? "The text you changed has not been saved."
-              : "Switching between this phrase and the whole file discards the text you changed."}
+              ? "Le texte modifié n’a pas été enregistré."
+              : "Passer de cette phrase au fichier entier supprimera le texte que vous avez modifié."}
           </p>
         </ConfirmDialog>
       )}

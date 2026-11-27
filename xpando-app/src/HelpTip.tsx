@@ -17,8 +17,8 @@ export function HelpTip({ label, children }: { label: string; children: ReactNod
         className="help-btn"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={`More about: ${label}`}
-        title="More about this"
+        aria-label={`Plus d’informations sur : ${label}`}
+        title="Plus d’informations"
         onClick={() => setOpen((o) => !o)}
       >
         <CircleHelp size={16} aria-hidden="true" />

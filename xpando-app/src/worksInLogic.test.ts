@@ -33,11 +33,11 @@ const folder = (file: string, kind: ScopeFolder["scope"]["kind"], apps: ScopeApp
 test("a plain list of programs is something the setting can show and change", () => {
   const w = worksIn(folder("_word.yml", "only", [app(["winword"])]));
   assert.deepEqual(w, { kind: "apps", exes: ["winword"] });
-  assert.equal(worksInLabel(w), "Only Word");
+  assert.equal(worksInLabel(w), "Uniquement Word");
   // Several configs: the union, without repeats.
   const two = worksIn(folder("_x.yml", "only", [app(["winword", "outlook"]), app(["OUTLOOK.exe", "excel"])]));
   assert.deepEqual(two, { kind: "apps", exes: ["winword", "outlook", "excel"] });
-  assert.equal(worksInLabel(two), "Only Word, Outlook, Excel");
+  assert.equal(worksInLabel(two), "Uniquement Word, Outlook, Excel");
 });
 
 test("anything else stays with the folder and is described, not replaced", () => {
@@ -50,7 +50,7 @@ test("anything else stays with the folder and is described, not replaced", () =>
   assert.equal(worksIn(folder("a.yml", "except", [app(["x"])])).kind, "except");
   assert.equal(worksIn(folder("_a.yml", "nowhere")).kind, "nowhere");
   for (const k of ["custom", "except", "nowhere"] as const) assert.ok(worksInLabel({ kind: k }).length > 5);
-  assert.equal(worksInLabel({ kind: "all" }), "All apps");
+  assert.equal(worksInLabel({ kind: "all" }), "Toutes les applications");
 });
 
 test("friendly names: curated, then what the app reported, then the file name", () => {
@@ -61,7 +61,7 @@ test("friendly names: curated, then what the app reported, then the file name", 
     "Software Deployment Manager",
     "other",
   ]);
-  assert.equal(worksInLabel({ kind: "apps", exes: ["a.exe", "b.exe", "c.exe", "d.exe"] }), "Only a, b and 2 more");
+  assert.equal(worksInLabel({ kind: "apps", exes: ["a.exe", "b.exe", "c.exe", "d.exe"] }), "Uniquement a, b et 2 autres");
 });
 
 test("the folder list puts app folders under their own heading", () => {

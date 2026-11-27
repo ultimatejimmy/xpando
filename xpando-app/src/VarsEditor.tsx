@@ -53,15 +53,15 @@ interface Item extends VarSpec {
 
 const KNOWN_TYPES = ["date", "clipboard", "echo", "random", "choice", "shell", "script", "form", "set_clipboard"] as const;
 const TYPE_LABELS: Record<string, string> = {
-  date: "Date and time",
-  clipboard: "Clipboard",
-  echo: "Fixed text",
-  random: "Random pick from a list",
-  choice: "Pick from a list when expanding",
-  shell: "Output of a command",
-  script: "Output of a program",
-  form: "Form (asks several questions)",
-  set_clipboard: "Set the clipboard",
+  date: "Date et heure",
+  clipboard: "Presse-papiers",
+  echo: "Texte fixe",
+  random: "Choix aléatoire dans une liste",
+  choice: "Choix dans une liste au développement",
+  shell: "Résultat d’une commande",
+  script: "Résultat d’un programme",
+  form: "Formulaire (pose plusieurs questions)",
+  set_clipboard: "Définir le presse-papiers",
 };
 
 /** Whether to show the file's own names (YAML keys, type names) next to the plain labels. */
@@ -78,14 +78,14 @@ export function VarsAka() {
   return advanced ? (
     <span className="var-aka">
       {" "}
-      (<code>vars:</code> in the YAML)
+      (<code>vars:</code> dans le YAML)
     </span>
   ) : null;
 }
 
 /** The plain-language name of a macro's type, for lists and summaries. */
 export function macroLabel(type: string): string {
-  return TYPE_LABELS[type] ?? (type || "Unknown macro");
+  return TYPE_LABELS[type] ?? (type || "Macro inconnue");
 }
 
 const SHELLS = ["bash", "cmd", "powershell", "pwsh", "sh", "zsh", "fish", "nu", "wsl", "wsl2"];
@@ -166,29 +166,29 @@ function orderSpecs<T extends VarSpec>(list: T[]) {
 /** Per-variable error text (null when fine), same rules as the backend. */
 export function validateItems(items: VarSpec[]): (string | null)[] {
   return items.map((s, i) => {
-    if (s.name === "") return "Give the macro a name.";
+    if (s.name === "") return "Donnez un nom à la macro.";
     if (!NAME_RE.test(s.name))
-      return "Names can use letters, digits and _, and can't start with a digit.";
-    if (items.some((o, j) => j !== i && o.name === s.name)) return "Another macro already has this name.";
-    if (!/^[A-Za-z0-9_-]+$/.test(s.type)) return "The type needs letters, digits, - or _ only.";
+      return "Les noms peuvent contenir des lettres, des chiffres et _, mais ne peuvent pas commencer par un chiffre.";
+    if (items.some((o, j) => j !== i && o.name === s.name)) return "Une autre macro porte déjà ce nom.";
+    if (!/^[A-Za-z0-9_-]+$/.test(s.type)) return "Le type ne peut contenir que des lettres, des chiffres, - ou _.";
     const keys = s.params.map((p) => p.key);
-    if (keys.some((k) => !/^[A-Za-z0-9_-]+$/.test(k))) return "Every setting needs a name (letters, digits, - or _).";
-    if (new Set(keys).size !== keys.length) return "A setting name is used twice.";
+    if (keys.some((k) => !/^[A-Za-z0-9_-]+$/.test(k))) return "Chaque paramètre doit avoir un nom (lettres, chiffres, - ou _).";
+    if (new Set(keys).size !== keys.length) return "Un nom de paramètre est utilisé plusieurs fois.";
     const blank = (k: string) => textOf(s, k).trim() === "";
     const noList = (k: string) => listOf(s, k).every((x) => x.trim() === "") && getParam(s, k)?.t !== "raw";
     switch (s.type) {
       case "echo":
-        return getParam(s, "echo") === undefined ? "Enter the text for this macro." : null;
+        return getParam(s, "echo") === undefined ? "Saisissez le texte de cette macro." : null;
       case "shell":
-        return blank("cmd") ? "Enter the command to run." : null;
+        return blank("cmd") ? "Saisissez la commande à exécuter." : null;
       case "random":
-        return noList("choices") ? "Add at least one option." : null;
+        return noList("choices") ? "Ajoutez au moins une option." : null;
       case "choice":
-        return noList("values") ? "Add at least one option." : null;
+        return noList("values") ? "Ajoutez au moins une option." : null;
       case "script":
-        return noList("args") ? "Enter the program to run." : null;
+        return noList("args") ? "Saisissez le programme à exécuter." : null;
       case "form":
-        return blank("layout") ? "Enter the form layout." : null;
+        return blank("layout") ? "Saisissez la structure du formulaire." : null;
       default:
         return null;
     }
@@ -203,7 +203,7 @@ export function analyzeItems(items: VarSpec[], body: string): string[] {
     if (!items.some((s) => s.name === n) && !seen.has(n)) {
       seen.add(n);
       out.push(
-        `The text uses {{${n}}}, but this phrase has no macro with that name. That only works if a global macro provides it.`,
+        `Le texte utilise {{${n}}}, mais cette phrase ne contient pas de macro portant ce nom. Cela ne fonctionne que si une macro globale la fournit.`,
       );
     }
   }
@@ -225,7 +225,7 @@ export const DATE_TOKENS: [string, string][] = [
   ["%I", "hour, 01-12"],
   ["%M", "minute"],
   ["%S", "second"],
-  ["%p", "AM or PM"],
+  ["%p", "AM ou PM"],
   ["%B", "month name"],
   ["%b", "month, short"],
   ["%A", "weekday name"],
@@ -316,15 +316,15 @@ const MACROS: MacroDef[] = [
   {
     id: "date",
     label: "Date",
-    hint: "Today's date or time",
+    hint: "Date ou heure du jour",
     icon: <Calendar size={16} aria-hidden="true" />,
     baseName: "date",
     make: (n) => spec(n, "date", [{ key: "format", value: text("%Y-%m-%d") }]),
   },
   {
     id: "clipboard",
-    label: "Clipboard",
-    hint: "What you copied last",
+    label: "Presse-papiers",
+    hint: "Dernier élément copié",
     icon: <Clipboard size={16} aria-hidden="true" />,
     baseName: "clipboard",
     make: (n) => spec(n, "clipboard", []),
@@ -332,32 +332,32 @@ const MACROS: MacroDef[] = [
   {
     id: "shell",
     advanced: true,
-    label: "Command output",
-    hint: "Output of a command",
+    label: "Résultat d’une commande",
+    hint: "Résultat d’une commande",
     icon: <Terminal size={16} aria-hidden="true" />,
     baseName: "output",
     make: (n) => spec(n, "shell", [{ key: "cmd", value: text("") }]),
   },
   {
     id: "random",
-    label: "Random pick",
-    hint: "One of several, at random",
+    label: "Choix aléatoire",
+    hint: "Un élément choisi au hasard",
     icon: <Shuffle size={16} aria-hidden="true" />,
     baseName: "random",
     make: (n) => spec(n, "random", [{ key: "choices", value: { t: "list", v: ["Option 1", "Option 2"] } }]),
   },
   {
     id: "choice",
-    label: "Choice list",
-    hint: "You pick when it expands",
+    label: "Liste de choix",
+    hint: "Vous choisissez au développement",
     icon: <ListChecks size={16} aria-hidden="true" />,
     baseName: "choice",
     make: (n) => spec(n, "choice", [{ key: "values", value: { t: "list", v: ["Option 1", "Option 2"] } }]),
   },
   {
     id: "echo",
-    label: "Fixed text",
-    hint: "Text that stays the same",
+    label: "Texte fixe",
+    hint: "Texte qui reste identique",
     icon: <MessageSquare size={16} aria-hidden="true" />,
     baseName: "text",
     make: (n) => spec(n, "echo", [{ key: "echo", value: text("") }]),
@@ -365,8 +365,8 @@ const MACROS: MacroDef[] = [
   {
     // Needs xpando's engine build: stock espanso rejects this variable type.
     id: "set_clipboard",
-    label: "Set clipboard",
-    hint: "Fills the clipboard",
+    label: "Définir le presse-papiers",
+    hint: "Remplit le presse-papiers",
     icon: <ClipboardCopy size={16} aria-hidden="true" />,
     baseName: "setclip",
     make: (n) => spec(n, "set_clipboard", [{ key: "text", value: text("") }]),
@@ -374,24 +374,24 @@ const MACROS: MacroDef[] = [
   {
     id: "script",
     advanced: true,
-    label: "Program output",
-    hint: "Output of a program",
+    label: "Résultat d’un programme",
+    hint: "Résultat d’un programme",
     icon: <FileCode2 size={16} aria-hidden="true" />,
     baseName: "script",
     make: (n) => spec(n, "script", [{ key: "args", value: { t: "list", v: [""] } }]),
   },
   {
     id: "form",
-    label: "Form",
-    hint: "Asks several questions",
+    label: "Formulaire",
+    hint: "Pose plusieurs questions",
     icon: <ClipboardList size={16} aria-hidden="true" />,
     baseName: "form",
     make: (n) => spec(n, "form", [{ key: "layout", value: text("") }]),
   },
   {
     id: "cursor",
-    label: "Cursor position",
-    hint: "Where the cursor lands",
+    label: "Position du curseur",
+    hint: "Emplacement du curseur",
     icon: <TextCursorInput size={16} aria-hidden="true" />,
     baseName: "",
     make: null,
@@ -411,7 +411,7 @@ function uniqueName(base: string, items: VarSpec[]): string {
 /** `{{a}}`, `{{a}} and {{b}}`, `{{a}}, {{b}} and {{c}}`. */
 function listNames(names: string[]): string {
   const q = names.map((n) => `{{${n}}}`);
-  return q.length <= 1 ? q.join("") : `${q.slice(0, -1).join(", ")} and ${q[q.length - 1]}`;
+  return q.length <= 1 ? q.join("") : `${q.slice(0, -1).join(", ")} et ${q[q.length - 1]}`;
 }
 
 /** What applying a name draft did: nothing to apply, renamed, or refused (the box says why). */
@@ -522,7 +522,7 @@ export function useVars(opts: UseVarsOptions): VarsApi {
 
   const problems = useMemo(() => {
     if (!editable) return [];
-    const own = errors.flatMap((e, i) => (e ? [`Macro “${shown[i].name || i + 1}”: ${e}`] : []));
+    const own = errors.flatMap((e, i) => (e ? [`Macro « ${shown[i].name || i + 1} » : ${e}`] : []));
     return [...own, ...ordered.problems];
   }, [errors, shown, ordered.problems, editable]);
 
@@ -582,11 +582,11 @@ export function useVars(opts: UseVarsOptions): VarsApi {
   function renameItem(key: number, name: string): string | null {
     const item = items.find((it) => it.key === key);
     if (!item || name === item.name) return null;
-    if (name === "") return "A macro needs a name.";
+    if (name === "") return "Une macro doit avoir un nom.";
     if (!NAME_RE.test(name)) {
-      return `“${name}” can't be a name: use letters, digits and _, and don't start with a digit.`;
+      return `« ${name} » ne peut pas être utilisé comme nom : utilisez des lettres, des chiffres et _, sans commencer par un chiffre.`;
     }
-    if (items.some((o) => o.key !== key && o.name === name)) return `Another macro is already called “${name}”.`;
+    if (items.some((o) => o.key !== key && o.name === name)) return `Une autre macro s’appelle déjà « ${name} ».`;
     const prev = item.name;
     const users = usedBy(items, prev, usesOf);
     const inText = bodyEditable && placeholders(body).includes(prev);
@@ -598,10 +598,10 @@ export function useVars(opts: UseVarsOptions): VarsApi {
       })),
     );
     if (inText) replaceBody(renameInText(body, prev, name));
-    const where = [...(inText ? ["in the text"] : []), ...(users.length > 0 ? [`in ${listNames(users)}`] : [])];
+    const where = [...(inText ? ["dans le texte"] : []), ...(users.length > 0 ? [`dans ${listNames(users)}`] : [])];
     setNotice({
       tone: "info",
-      text: `Renamed {{${prev}}} to {{${name}}}${where.length > 0 ? ` ${where.join(" and ")}` : ""}.`,
+      text: `{{${prev}}} a été renommé en {{${name}}}${where.length > 0 ? ` ${where.join(" et ")}` : ""}.`,
     });
     return null;
   }
@@ -616,8 +616,8 @@ export function useVars(opts: UseVarsOptions): VarsApi {
       setNotice({
         tone: "error",
         text:
-          `Can't remove {{${item.name}}} yet: ${listNames(users)} ${many ? "use" : "uses"} its result. ` +
-          `Remove ${many ? "those macros" : `{{${users[0]}}}`} first, or change ${many ? "them" : "it"} so ${many ? "they stop" : "it stops"} using {{${item.name}}}, then try again.`,
+          `Impossible de supprimer {{${item.name}}} : ${listNames(users)} ${many ? "utilisent" : "utilise"} son résultat. ` +
+          `Supprimez d’abord ${many ? "ces macros" : `{{${users[0]}}}`} ou modifiez-les pour qu’elles n’utilisent plus {{${item.name}}}, puis réessayez.`,
         show: users,
       });
       requestAnimationFrame(() =>
@@ -630,7 +630,7 @@ export function useVars(opts: UseVarsOptions): VarsApi {
     if (r.count > 0) replaceBody(r.text);
     setNotice({
       tone: "info",
-      text: r.count > 0 ? `Removed {{${item.name}}} from the text too.` : `Removed the macro “${item.name}”.`,
+      text: r.count > 0 ? `{{${item.name}}} a également été supprimé du texte.` : `La macro « ${item.name} » a été supprimée.`,
       undo: { kind: "remove", item, index: at, bodyBefore: body, bodyAfter: r.text },
     });
     // The card (and the focus in it) is gone: move to Undo, which also announces what happened.
@@ -647,7 +647,7 @@ export function useVars(opts: UseVarsOptions): VarsApi {
       item.params.length > 0
         ? {
             tone: "info",
-            text: `Changed {{${item.name}}} to ${macroLabel(type)}; its old settings were cleared.`,
+            text: `{{${item.name}}} a été remplacé par ${macroLabel(type)} ; ses anciens paramètres ont été effacés.`,
             undo: { kind: "type", before: item, afterType: type },
           }
         : null,
@@ -659,7 +659,7 @@ export function useVars(opts: UseVarsOptions): VarsApi {
     if (!u) return;
     if (u.kind === "type") {
       setItems((all) => all.map((it) => (it.key === u.before.key ? u.before : it)));
-      setNotice({ tone: "info", text: `Brought back the settings of {{${u.before.name}}}.` });
+      setNotice({ tone: "info", text: `Les paramètres de {{${u.before.name}}} ont été restaurés.` });
       return;
     }
     setItems((all) => {
@@ -668,7 +668,7 @@ export function useVars(opts: UseVarsOptions): VarsApi {
       return next;
     });
     if (u.bodyBefore !== u.bodyAfter) replaceBody(u.bodyBefore);
-    setNotice({ tone: "info", text: `Brought back {{${u.item.name}}}.` });
+    setNotice({ tone: "info", text: `{{${u.item.name}}} a été restauré.` });
   }
 
   // After a removal the card (and the focus in it) is gone: move to Undo, which also reads out what happened.
@@ -744,18 +744,18 @@ export function useVars(opts: UseVarsOptions): VarsApi {
 
   function insertMacro(m: MacroDef) {
     if (!canInsertNow()) {
-      setAnnounce("The text editor is still loading. Try again in a moment.");
+      setAnnounce("L’éditeur de texte est en cours de chargement. Réessayez dans un instant.");
       return;
     }
     if (!m.make) {
       if (bodyIsHtml) return; // the cursor position is offered in plain text only
       insertAtCursor("$|$");
-      setAnnounce("Inserted the cursor position marker.");
+      setAnnounce("Marqueur de position du curseur inséré.");
       return;
     }
     const name = addItem(m.make, m.baseName);
     insertAtCursor(`{{${name}}}`);
-    setAnnounce(`Inserted {{${name}}} and added a ${m.label} macro named ${name}.`);
+    setAnnounce(`{{${name}}} a été inséré et une macro ${m.label} nommée ${name} a été ajoutée.`);
   }
 
   /** The section's Add menu: makes the variable without putting it in the text. */
@@ -763,7 +763,7 @@ export function useVars(opts: UseVarsOptions): VarsApi {
     if (!m.make) return;
     const name = addItem(m.make, m.baseName);
     setFocusKey(nextKey - 1);
-    setAnnounceAdd(`Added a ${m.label} macro named ${name}. Open below.`);
+    setAnnounceAdd(`Une macro ${m.label} nommée ${name} a été ajoutée. Ouvrez-la ci-dessous.`);
   }
 
   const menu =
@@ -817,7 +817,7 @@ function MacroMenu({
   /** The text is rich text: the cursor position marker is not offered. */
   rich?: boolean;
 }) {
-  const label = kind === "insert" ? "Insert macro" : "Add a macro";
+  const label = kind === "insert" ? "Insérer une macro" : "Ajouter une macro";
   const [advanced] = useAdvanced();
   // Normal mode offers the everyday macros; the technical ones (commands, programs, forms) are Advanced.
   const list = (kind === "insert" ? MACROS : MACROS.filter((m) => m.make)).filter((m) => advanced || !m.advanced);
@@ -873,7 +873,7 @@ function MacroMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={`${uid}-menu`}
-        title={kind === "insert" ? "Adds a macro and puts it in the text at the cursor" : "Adds a macro without putting it in the text"}
+        title={kind === "insert" ? "Ajoute une macro et l’insère dans le texte à l’emplacement du curseur" : "Ajoute une macro sans l’insérer dans le texte"}
         onClick={() => setOpen((o) => !o)}
       >
         {kind === "insert" ? <Braces size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
@@ -893,7 +893,7 @@ function MacroMenu({
                 role="menuitem"
                 className={`macro-item${off ? " macro-off" : ""}`}
                 aria-disabled={off || undefined}
-                title={off ? "The cursor position does not work in rich text, so it is only offered in plain text." : undefined}
+                title={off ? "La position du curseur n’est pas disponible en texte enrichi, uniquement en texte brut." : undefined}
                 onClick={() => {
                   if (off) return;
                   setOpen(false);
@@ -902,7 +902,7 @@ function MacroMenu({
               >
                 {m.icon}
                 <span className="macro-label">{m.label}</span>
-                <span className="macro-hint">{off ? "Plain text only" : m.hint}</span>
+                <span className="macro-hint">{off ? "Texte brut uniquement" : m.hint}</span>
               </button>
             );
           })}
@@ -955,7 +955,7 @@ function NoticeBar({ p }: { p: SectionProps }) {
     <>
       {/* Always-mounted live regions, so the text is announced when it appears. */}
       <span className="sr-only" role="status">
-        {n && n.tone === "info" ? `${n.text}${n.undo ? " Undo is available." : ""}` : ""}
+        {n && n.tone === "info" ? `${n.text}${n.undo ? " Annulation possible." : ""}` : ""}
       </span>
       <span className="sr-only" role="alert">
         {n && n.tone === "error" ? n.text : ""}
@@ -977,20 +977,20 @@ function NoticeBar({ p }: { p: SectionProps }) {
                 card?.querySelector<HTMLElement>("input, textarea, select, button")?.focus();
               }}
             >
-              Show {`{{${name}}}`}
+              Afficher {`{{${name}}}`}
             </button>
           ))}
           {n.undo && (
             <button type="button" className="btn" id={`${p.sectionId}-undo`} onClick={p.onUndo}>
               <Undo2 size={16} aria-hidden="true" />
-              Undo
+              Annuler
             </button>
           )}
           <button
             type="button"
             className="btn btn-icon"
-            aria-label="Dismiss this message"
-            title="Dismiss"
+            aria-label="Fermer ce message"
+            title="Fermer"
             onClick={p.onDismissNotice}
           >
             <X size={16} aria-hidden="true" />
@@ -1009,7 +1009,7 @@ function VarsSection(p: SectionProps) {
   const addRow = advanced ? (
     <div className="var-add">
       {p.addMenu}
-      <span className="var-hint">Adds it without putting it in the text.</span>
+      <span className="var-hint">Ajoute la macro sans l’insérer dans le texte.</span>
     </div>
   ) : null;
 
@@ -1019,13 +1019,13 @@ function VarsSection(p: SectionProps) {
         <span className="editor-legend" id={`${uid}-h`}>
           Macros<VarsAka />
         </span>
-        {p.state === "loading" && <p className="editor-note">Loading macros…</p>}
+        {p.state === "loading" && <p className="editor-note">Chargement des macros…</p>}
         {p.state === "error" && (
           <p className="editor-note" role="alert">
             <AlertTriangle size={16} aria-hidden="true" />
             <span>
-              These macros use a layout xpando can't edit safely, so they are left as they are. Edit them in
-              Advanced mode or a text editor. ({p.loadError})
+              Ces macros utilisent une structure qu’xpando ne peut pas modifier sans risque. Elles sont donc conservées
+              telles quelles. Modifiez-les en mode avancé ou dans un éditeur de texte. ({p.loadError})
             </span>
           </p>
         )}
@@ -1044,8 +1044,8 @@ function VarsSection(p: SectionProps) {
         <p className="editor-note">
           <Info size={16} aria-hidden="true" />
           <span>
-            None yet. A macro fills in something when the phrase expands, like today's date.
-            {p.canInsert && " Use Insert macro above the text to put one in."}
+            Aucune pour le moment. Une macro insère une valeur lors du développement de la phrase, comme la date du jour.
+            {p.canInsert && " Utilisez « Insérer une macro » au-dessus du texte pour en ajouter une."}
           </span>
         </p>
         <NoticeBar p={p} />
@@ -1075,15 +1075,15 @@ function VarsSection(p: SectionProps) {
         <p className="vars-summary" id={`${uid}-sum`}>
           {p.items.map((it) => (
             <button type="button" className="chip mono vars-chip" key={it.key} onClick={p.onToggle}>
-              {it.name || "(no name)"}
+              {it.name || "(sans nom)"}
             </button>
           ))}
           {issues > 0 && (
             <span className={`vars-badge${p.problemCount > 0 ? " vars-badge-problem" : ""}`}>
               <AlertTriangle size={14} aria-hidden="true" />
               {p.problemCount > 0
-                ? `${p.problemCount} ${p.problemCount === 1 ? "problem" : "problems"}`
-                : `${p.warningCount} ${p.warningCount === 1 ? "warning" : "warnings"}`}
+                ? `${p.problemCount} ${p.problemCount === 1 ? "problème" : "problèmes"}`
+                : `${p.warningCount} ${p.warningCount === 1 ? "avertissement" : "avertissements"}`}
             </span>
           )}
         </p>
@@ -1097,7 +1097,7 @@ function VarsSection(p: SectionProps) {
         {advanced && (
           <p className="var-hint">
             <Info size={16} aria-hidden="true" />
-            Macros are applied in the right order automatically: one that uses another goes after it.
+            Les macros sont automatiquement appliquées dans le bon ordre : celle qui utilise une autre vient après elle.
           </p>
         )}
         <ol className="var-cards">
@@ -1191,7 +1191,7 @@ function NameField({
         }}
       />
       <p className={why ? "var-error" : "var-hint"} id={`${id}-help`} role={why ? "alert" : undefined}>
-        {why || `In the text: {{${item.name}}}`}
+        {why || `Dans le texte : {{${item.name}}}`}
       </p>
     </>
   );
@@ -1249,7 +1249,7 @@ function VarCard({
         )}
         {advanced && (
         <div className="var-field var-name">
-          <label htmlFor={`${uid}-name`}>Name</label>
+          <label htmlFor={`${uid}-name`}>Nom</label>
           <NameField
             id={`${uid}-name`}
             item={item}
@@ -1261,7 +1261,7 @@ function VarCard({
         )}
         {advanced && (
         <div className="var-field var-type">
-          <label htmlFor={`${uid}-type`}>What it fills in</label>
+          <label htmlFor={`${uid}-type`}>Valeur insérée</label>
           <select
             id={`${uid}-type`}
             className="field"
@@ -1274,7 +1274,7 @@ function VarCard({
                 {advanced ? `${TYPE_LABELS[t]} (${t})` : TYPE_LABELS[t]}
               </option>
             ))}
-            {(advanced || !known) && <option value="__other">Other type…</option>}
+            {(advanced || !known) && <option value="__other">Autre type…</option>}
           </select>
           {item.params.length > 0 && (
             <span className="var-hint" id={`${uid}-type-help`}>
@@ -1287,8 +1287,8 @@ function VarCard({
           <button
             type="button"
             className="btn btn-icon"
-            aria-label={`Remove ${label}`}
-            title="Remove macro"
+            aria-label={`Supprimer ${label}`}
+            title="Supprimer la macro"
             onClick={() => onRemove(item.key)}
           >
             <Trash2 size={16} aria-hidden="true" />
@@ -1304,7 +1304,7 @@ function VarCard({
       )}
       {!known && advanced && (
         <div className="var-field">
-          <label htmlFor={`${uid}-custom`}>Type name</label>
+          <label htmlFor={`${uid}-custom`}>Nom du type</label>
           <input
             id={`${uid}-custom`}
             className="field mono"
@@ -1322,10 +1322,10 @@ function VarCard({
       {unused && (
         <p className="var-unused">
           <Info size={16} aria-hidden="true" />
-          <span>Not in the text yet.</span>
+          <span>Pas encore utilisé dans le texte.</span>
           <button type="button" className="btn" onClick={() => onRemove(item.key)}>
             <Trash2 size={16} aria-hidden="true" />
-            Remove it
+            Supprimer
           </button>
         </p>
       )}
@@ -1460,8 +1460,8 @@ function ListField({
           <button
             type="button"
             className="btn btn-icon"
-            aria-label={`Remove ${label} ${i + 1}`}
-            title="Remove"
+            aria-label={`Supprimer ${label} ${i + 1}`}
+            title="Supprimer"
             onClick={() => onChange(values.filter((_, j) => j !== i))}
           >
             <X size={16} aria-hidden="true" />
@@ -1535,10 +1535,10 @@ function ListOrRaw({
 }
 
 /** Common date formats, offered as one-click examples. */
-const DATE_EXAMPLES = ["%Y-%m-%d", "%m/%d/%Y", "%d.%m.%Y", "%B %d, %Y", "%A", "%H:%M", "%Y-%m-%d %H:%M"];
+const DATE_EXAMPLES = ["%Y-%m-%d", "%d/%m/%Y", "%d.%m.%Y", "%d %B %Y", "%A", "%H:%M", "%Y-%m-%d %H:%M"];
 
 /**
- * Settings that are rarely changed, behind one "More settings" disclosure. Closed in normal
+ * Settings that are rarely changed, behind one "Plus de réglages" disclosure. Closed in normal
  * mode; Advanced mode shows them open, since showing everything is what it is for.
  */
 function MoreSettings({ children }: { children: ReactNode }) {
@@ -1549,7 +1549,7 @@ function MoreSettings({ children }: { children: ReactNode }) {
   }, [advanced]);
   return (
     <details className="var-more" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>More settings</summary>
+      <summary>Plus de paramètres</summary>
       <div className="var-more-body">{children}</div>
     </details>
   );
@@ -1570,19 +1570,19 @@ function DateFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
     <>
       <TextField
         id={`${uid}-format`}
-        label="How the date is written"
+        label="Format de la date"
         yamlKey="format"
         value={format}
         placeholder="%Y-%m-%d"
         onChange={(v) => opt("format", v)}
         hint={
           <>
-            Looks like: <output className="date-preview">{preview || "(empty)"}</output>
+            Aperçu : <output className="date-preview">{preview || "(vide)"}</output>
           </>
         }
       />
-      <div className="var-field" role="group" aria-label="Date format examples">
-        <span className="var-label">Or pick an example</span>
+      <div className="var-field" role="group" aria-label="Exemples de format de date">
+        <span className="var-label">Ou choisissez un exemple</span>
         <div className="date-examples">
           {DATE_EXAMPLES.map((f) => {
             const example = formatDate(f, now, locale);
@@ -1592,7 +1592,7 @@ function DateFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
                 key={f}
                 className={`btn date-example${format === f ? " is-on" : ""}`}
                 aria-pressed={format === f}
-                title={`Uses the format ${f}`}
+                title={`Utilise le format ${f}`}
                 onClick={() => opt("format", f)}
               >
                 {example}
@@ -1603,7 +1603,7 @@ function DateFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
       </div>
       <MoreSettings>
       <details className="var-help">
-        <summary>Build your own: what the format codes mean</summary>
+        <summary>Créer un format : signification des codes</summary>
         <dl className="token-list">
           {DATE_TOKENS.map(([tok, what]) => (
             <div key={tok}>
@@ -1618,33 +1618,33 @@ function DateFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
       <div className="var-row">
         <TextField
           id={`${uid}-offset`}
-          label="Shift by (seconds)"
+          label="Décalage (en secondes)"
           yamlKey="offset"
           value={offset}
           placeholder="0"
           onChange={(v) => opt("offset", v)}
-          hint="For example 86400 is tomorrow, -3600 is an hour ago."
+          hint="Par exemple, 86400 correspond à demain et -3600 à il y a une heure."
         />
         <TextField
           id={`${uid}-locale`}
-          label="Language of month and day names"
+          label="Langue des noms de mois et de jours"
           yamlKey="locale"
           value={locale}
-          placeholder="en-US"
+          placeholder="fr-FR"
           onChange={(v) => opt("locale", v)}
-          hint="Leave empty for English, or for example de-DE."
+          hint="Laissez vide pour utiliser le français, ou indiquez par exemple fr-CA."
         />
         <TextField
           id={`${uid}-tz`}
-          label="Time zone"
+          label="Fuseau horaire"
           yamlKey="tz"
           value={textOf(item, "tz")}
           placeholder="Europe/Berlin"
           onChange={(v) => opt("tz", v)}
-          hint="Leave empty for this computer's time zone."
+          hint="Laissez vide pour utiliser le fuseau horaire de cet ordinateur."
         />
       </div>
-      <p className="var-hint">The preview is approximate; espanso writes the final result.</p>
+      <p className="var-hint">L’aperçu est approximatif ; espanso produit le résultat final.</p>
       </MoreSettings>
     </>
   );
@@ -1656,14 +1656,14 @@ function ShellOptions({ item, set, uid, ignoreError }: { item: Item; set: SetIte
     <div className="var-checks">
       <CheckField
         id={`${uid}-trim`}
-        label="Trim spaces and line breaks around the output"
+        label="Supprimer les espaces et retours à la ligne autour du résultat"
         yamlKey="trim"
         checked={textOf(item, "trim") !== "false"}
         onChange={(c) => set((it) => withParam(it, "trim", c ? null : text("false")))}
       />
       <CheckField
         id={`${uid}-debug`}
-        label="Write details to the log (for troubleshooting)"
+        label="Consigner les détails dans le journal (pour le dépannage)"
         yamlKey="debug"
         checked={flag("debug")}
         onChange={(c) => set((it) => withParam(it, "debug", c ? text("true") : null))}
@@ -1671,7 +1671,7 @@ function ShellOptions({ item, set, uid, ignoreError }: { item: Item; set: SetIte
       {ignoreError && (
         <CheckField
           id={`${uid}-ignore`}
-          label="Carry on if the program fails"
+          label="Continuer si le programme échoue"
           yamlKey="ignore_error"
           checked={flag("ignore_error")}
           onChange={(c) => set((it) => withParam(it, "ignore_error", c ? text("true") : null))}
@@ -1690,20 +1690,20 @@ function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
       return (
         <p className="var-hint">
           <Info size={16} aria-hidden="true" />
-          Inserts whatever you last copied. Nothing to set.
+          Insère le dernier élément copié. Aucun paramètre à définir.
         </p>
       );
     case "echo":
       return (
         <TextField
           id={`${uid}-echo`}
-          label="Text to insert"
+          label="Texte à insérer"
           yamlKey="echo"
           multiline
           mono={false}
           value={textOf(item, "echo")}
           onChange={(v) => set((it) => withParam(it, "echo", text(v)))}
-          hint={<>Can use other macros, for example {"{{date}}"}_{"{{clipboard}}"}.</>}
+          hint={<>Vous pouvez utiliser d’autres macros, par exemple {"{{date}}"}_{"{{clipboard}}"}.</>}
         />
       );
     case "random":
@@ -1714,8 +1714,8 @@ function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
           uid={uid}
           paramKey="choices"
           label="Option"
-          addLabel="Add option"
-          rawNote="This list holds more than plain text."
+          addLabel="Ajouter une option"
+          rawNote="Cette liste contient des éléments plus complexes que du texte brut."
         />
       );
     case "choice":
@@ -1726,8 +1726,8 @@ function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
           uid={uid}
           paramKey="values"
           label="Option"
-          addLabel="Add option"
-          rawNote="These values have an id and a label."
+          addLabel="Ajouter une option"
+          rawNote="Ces valeurs possèdent un identifiant et un libellé."
         />
       );
     case "shell": {
@@ -1736,22 +1736,22 @@ function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
         <>
           <TextField
             id={`${uid}-cmd`}
-            label="Command to run"
+            label="Commande à exécuter"
             yamlKey="cmd"
             multiline
             rows={3}
             value={textOf(item, "cmd")}
             onChange={(v) => set((it) => withParam(it, "cmd", text(v)))}
-            hint="Its output replaces the macro. Can use other macros."
+            hint="Son résultat remplace la macro. Vous pouvez utiliser d’autres macros."
           />
           <MoreSettings>
           <div className="var-field">
             <label htmlFor={`${uid}-shell`}>
-              Run it with
+              Exécuter avec
               <KeyTag name="shell" />
             </label>
             <select id={`${uid}-shell`} className="field" value={shell} onChange={(e) => opt("shell", e.target.value)}>
-              <option value="">Default for this system</option>
+              <option value="">Valeur par défaut du système</option>
               {SHELLS.map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -1771,14 +1771,14 @@ function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
         <>
           <ListField
             uid={`${uid}-args`}
-            label="Program or argument"
+            label="Programme ou argument"
             yamlKey="args"
             values={args}
-            addLabel="Add an argument"
+            addLabel="Ajouter un argument"
             mono
             onChange={(l) => set((it) => withParam(it, "args", { t: "list", v: l }))}
           />
-          <p className="var-hint">The first line is the program to run, the lines after it are passed to it.</p>
+          <p className="var-hint">La première ligne indique le programme à exécuter ; les suivantes lui sont transmises.</p>
           <MoreSettings>
             <ShellOptions item={item} set={set} uid={uid} ignoreError />
           </MoreSettings>
@@ -1791,24 +1791,24 @@ function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
         <>
           <TextField
             id={`${uid}-layout`}
-            label="What the form looks like"
+            label="Présentation du formulaire"
             yamlKey="layout"
             multiline
             rows={4}
             mono={false}
             value={textOf(item, "layout")}
             onChange={(v) => set((it) => withParam(it, "layout", text(v)))}
-            hint={<>Write the text of the form and put [[name]] where an answer goes.</>}
+            hint={<>Saisissez le texte du formulaire et placez [[name]] à l’endroit où la réponse doit apparaître.</>}
           />
           <TextField
             id={`${uid}-fields`}
-            label="The questions (written as YAML)"
+            label="Questions (au format YAML)"
             yamlKey="fields"
             multiline
             rows={6}
             value={fields ? (fields.t === "list" ? fields.v.join("\n") : fields.v) : ""}
             onChange={(v) => set((it) => withParam(it, "fields", v.trim() === "" ? null : { t: "raw", v }))}
-            hint={<>One entry per [[name]] in the layout. For example a line <code>name:</code> and below it, indented, <code>type: text</code>.</>}
+            hint={<>Une entrée par [[name]] dans la présentation. Par exemple, une ligne <code>name:</code>, suivie en retrait de <code>type: text</code>.</>}
           />
         </>
       );
@@ -1817,13 +1817,13 @@ function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
       return (
         <TextField
           id={`${uid}-text`}
-          label="Text to put on the clipboard"
+          label="Texte à placer dans le presse-papiers"
           yamlKey="text"
           multiline
           mono={false}
           value={textOf(item, "text")}
           onChange={(v) => set((it) => withParam(it, "text", text(v)))}
-          hint="The macro itself inserts nothing."
+          hint="La macro n’insère rien dans le texte."
         />
       );
     default:
@@ -1843,13 +1843,13 @@ function ExtraParams({ item, set, uid }: { item: Item; set: SetItem; uid: string
   // (where this is the only way to edit it).
   if (known && (extras.length === 0 || !advanced)) return null;
   return (
-    <div className="var-field" role="group" aria-label={known ? "Other settings" : "Settings"}>
-      <span className="var-label">{known ? "Other settings" : "Settings"}</span>
+    <div className="var-field" role="group" aria-label={known ? "Autres paramètres" : "Paramètres"}>
+      <span className="var-label">{known ? "Autres paramètres" : "Paramètres"}</span>
       {extras.map(({ p, idx }, n) => (
         <div className="param-row" key={idx}>
           <input
             className="field mono"
-            aria-label={`Setting name ${n + 1}`}
+            aria-label={`Nom du paramètre ${n + 1}`}
             value={p.key}
             spellCheck={false}
             autoComplete="off"
@@ -1858,7 +1858,7 @@ function ExtraParams({ item, set, uid }: { item: Item; set: SetItem; uid: string
           {p.value.t === "text" ? (
             <input
               className="field mono"
-              aria-label={`Value of ${p.key || `setting ${n + 1}`}`}
+              aria-label={`Valeur de ${p.key || `paramètre ${n + 1}`}`}
               value={p.value.v}
               spellCheck={false}
               autoComplete="off"
@@ -1868,7 +1868,7 @@ function ExtraParams({ item, set, uid }: { item: Item; set: SetItem; uid: string
             <textarea
               className="field mono"
               rows={3}
-              aria-label={`Value of ${p.key || `setting ${n + 1}`} (${p.value.t === "list" ? "one per line" : "YAML"})`}
+              aria-label={`Valeur de ${p.key || `paramètre ${n + 1}`} (${p.value.t === "list" ? "une par ligne" : "YAML"})`}
               value={p.value.t === "list" ? p.value.v.join("\n") : p.value.v}
               spellCheck={false}
               onChange={(e) =>
@@ -1885,8 +1885,8 @@ function ExtraParams({ item, set, uid }: { item: Item; set: SetItem; uid: string
           <button
             type="button"
             className="btn btn-icon"
-            aria-label={`Remove setting ${p.key || n + 1}`}
-            title="Remove setting"
+            aria-label={`Supprimer le paramètre ${p.key || n + 1}`}
+            title="Supprimer le paramètre"
             onClick={() => set((it) => ({ ...it, params: it.params.filter((_, i) => i !== idx) }))}
           >
             <X size={16} aria-hidden="true" />
@@ -1901,7 +1901,7 @@ function ExtraParams({ item, set, uid }: { item: Item; set: SetItem; uid: string
           onClick={() => set((it) => ({ ...it, params: [...it.params, { key: "", value: text("") }] }))}
         >
           <Plus size={16} aria-hidden="true" />
-          Add setting
+          Ajouter un paramètre
         </button>
       </div>
     </div>

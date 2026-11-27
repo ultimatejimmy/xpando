@@ -46,10 +46,10 @@ export function AppPicker({
   const windows = useMemo(() => typeof navigator !== "undefined" && isWindows(navigator.userAgent), []);
   const sources: { id: Source; label: string }[] = windows
     ? [
-        { id: "installed", label: "Installed" },
-        { id: "open", label: "Open now" },
+        { id: "installed", label: "Installés" },
+        { id: "open", label: "Ouverts" },
       ]
-    : [{ id: "open", label: "Open now" }];
+    : [{ id: "open", label: "Ouverts" }];
   const [source, setSource] = useState<Source>(sources[0].id);
   const [query, setQuery] = useState("");
   const [running, setRunning] = useState<Program[] | null>(null);
@@ -129,7 +129,7 @@ export function AppPicker({
       if (p) {
         change(addExes(value, [p.exe]));
         setRunning((r) => (r && !r.some((x) => x.exe.toLowerCase() === p.exe.toLowerCase()) ? [...r, p] : r));
-        setNote(`Added ${p.name}.`);
+        setNote(`${p.name} a été ajouté.`);
       }
     } catch (e) {
       setProblem(errorText(e));
@@ -140,7 +140,7 @@ export function AppPicker({
     const { exes, rejected } = parseTypedExes(typed);
     setTypedProblem(
       rejected.length > 0
-        ? `Not a program file name: ${rejected.join(", ")}. Use only the file name, for example winword.exe.`
+        ? `Nom de fichier de programme invalide : ${rejected.join(", ")}. Saisissez uniquement le nom du fichier, par exemple winword.exe.`
         : null,
     );
     if (exes.length > 0) {
@@ -152,15 +152,15 @@ export function AppPicker({
   const chips = chipsFor(value, seen);
   const emptyText =
     source === "open"
-      ? "No open programs were found. Open the program first, or use Browse."
+      ? "Aucun programme ouvert trouvé. Ouvrez d’abord le programme ou cliquez sur « Parcourir »."
       : source === "installed"
-        ? "No installed programs were found."
-        : "No program matches.";
+        ? "Aucun programme installé trouvé."
+        : "Aucun programme correspondant.";
 
   return (
     <div className="ap">
       <p className="ap-label" id={`${uid}-chosen`}>
-        Chosen programs
+        Programmes sélectionnés
       </p>
       <ul className="fm-chips" aria-labelledby={`${uid}-chosen`}>
         {chips.map((c) => (
@@ -169,14 +169,14 @@ export function AppPicker({
             <button
               type="button"
               className="fm-chip-x"
-              aria-label={`Remove ${c.label}`}
+              aria-label={`Supprimer ${c.label}`}
               onClick={() => change(removeExes(value, c.exes))}
             >
               <X size={14} aria-hidden="true" />
             </button>
           </li>
         ))}
-        {chips.length === 0 && <li className="fm-help">None yet. Pick from the list below.</li>}
+        {chips.length === 0 && <li className="fm-help">Aucun pour le moment. Choisissez dans la liste ci-dessous.</li>}
       </ul>
 
       <div className="ap-search">
@@ -184,19 +184,19 @@ export function AppPicker({
         <input
           className="field"
           type="search"
-          aria-label="Search programs"
-          placeholder="Search programs"
+          aria-label="Rechercher des programmes"
+          placeholder="Rechercher des programmes"
           autoComplete="off"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <button type="button" className="btn" onClick={() => void browse()}>
           <FolderOpen size={16} aria-hidden="true" />
-          Browse…
+          Parcourir…
         </button>
       </div>
 
-      <div className="ap-tabs" role="tablist" aria-label="Where to look for programs" onKeyDown={onTabKey}>
+      <div className="ap-tabs" role="tablist" aria-label="Où rechercher des programmes" onKeyDown={onTabKey}>
         {sources.map((s) => (
           <button
             key={s.id}
@@ -217,10 +217,10 @@ export function AppPicker({
           className="btn ap-refresh"
           onClick={() => void load(source === "open" ? "open" : "installed", true)}
           disabled={loading !== null}
-          aria-label={source === "open" ? "Look again for open programs" : "Look again for installed programs"}
+          aria-label={source === "open" ? "Rechercher à nouveau les programmes ouverts" : "Rechercher à nouveau les programmes installés"}
         >
           <RefreshCw size={14} aria-hidden="true" />
-          Refresh
+          Actualiser
         </button>
       </div>
 
@@ -228,8 +228,8 @@ export function AppPicker({
         <p className="fm-help ap-status" role="status" aria-live="polite">
           {loading === source
             ? source === "installed"
-              ? "Looking for installed programs. This can take a few seconds…"
-              : "Looking for open programs…"
+              ? "Recherche des programmes installés. Cela peut prendre quelques secondes…"
+              : "Recherche des programmes ouverts…"
             : (note ?? "")}
         </p>
         {problem && (
@@ -238,7 +238,7 @@ export function AppPicker({
           </p>
         )}
         {loading !== source && shown.length === 0 && <p className="fm-help">{emptyText}</p>}
-        <ul className="ap-list" ref={listRef} aria-label={`${sources.find((s) => s.id === source)?.label} programs`} onKeyDown={onListKey}>
+        <ul className="ap-list" ref={listRef} aria-label={`Programmes ${sources.find((s) => s.id === source)?.label}`} onKeyDown={onListKey}>
           {shown.map((r, i) => {
             const on = rowSelected(r, value);
             return (
@@ -262,13 +262,13 @@ export function AppPicker({
           })}
         </ul>
         {rows.length > shown.length && (
-          <p className="fm-help">Showing the first {MAX_ROWS} of {rows.length}. Type in the search box to narrow the list.</p>
+          <p className="fm-help">Affichage des {MAX_ROWS} premiers sur {rows.length}. Saisissez un terme dans la recherche pour réduire la liste.</p>
         )}
       </div>
 
       {advanced && (
         <div className="ap-typed">
-          <label htmlFor={`${uid}-typed`}>Advanced: type an exe name</label>
+          <label htmlFor={`${uid}-typed`}>Avancé : saisir un nom de fichier .exe</label>
           <div className="fm-add">
             <input
               id={`${uid}-typed`}
@@ -287,12 +287,13 @@ export function AppPicker({
             />
             <button type="button" className="btn" onClick={addTyped} disabled={!typed.trim()}>
               <Plus size={16} aria-hidden="true" />
-              Add
+              Ajouter
             </button>
           </div>
           <p id={`${uid}-typed-help`} className="fm-help">
-            The program’s file name, for example winword.exe; several can be separated with commas. A full path is cut
-            down to the file name. Task Manager, Details tab, shows it while the program runs.
+            Nom du fichier du programme, par exemple winword.exe ; séparez les noms par des virgules. Si vous indiquez
+            un chemin complet, seul le nom du fichier sera conservé. Le Gestionnaire des tâches, onglet Détails,
+            affiche ce nom lorsque le programme est en cours d’exécution.
           </p>
           {typedProblem && (
             <p className="fm-problem" role="alert">

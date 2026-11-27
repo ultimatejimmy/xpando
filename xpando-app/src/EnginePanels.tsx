@@ -25,9 +25,9 @@ export function useEngine(): EngineStatus | null {
 }
 
 const KIND_TEXT: Record<EngineKind, string> = {
-  xpando: "xpando engine",
-  stock: "a different espanso build (not xpando's)",
-  missing: "not found",
+  xpando: "moteur xpando",
+  stock: "une autre version d’espanso (pas celle d’xpando)",
+  missing: "introuvable",
 };
 
 /** One line for the Advanced status bar. */
@@ -35,7 +35,7 @@ export function EngineLine({ engine }: { engine: EngineStatus | null }) {
   if (!engine) return null;
   return (
     <span title={engine.path ?? undefined}>
-      Engine: {KIND_TEXT[engine.kind]}
+      Moteur : {KIND_TEXT[engine.kind]}
       {engine.version ? ` ${engine.version}` : ""}
     </span>
   );
@@ -47,7 +47,7 @@ export function EngineWarning({ engine, usesSetClipboard }: { engine: EngineStat
   return (
     <p className="eng-warning" role="alert">
       <AlertTriangle size={14} aria-hidden="true" />{" "}
-      This phrase uses a Set clipboard macro, but xpando's engine was not found, so it will not run.
+      Cette phrase utilise une macro « Définir le presse-papiers », mais le moteur xpando est introuvable ; elle ne fonctionnera pas.
     </p>
   );
 }
@@ -108,31 +108,31 @@ export function ClipboardHackOffer<F>({
   return (
     <div className="eng-offer">
       <p>
-        The macro <span className="placeholder">{`{{${preview.candidate.name}}}`}</span> copies text with PowerShell. It can
-        be a Set clipboard macro instead, which is faster and works on every system.
+        La macro <span className="placeholder">{`{{${preview.candidate.name}}}`}</span> copie du texte avec PowerShell.
+        Elle peut être remplacée par une macro « Définir le presse-papiers », plus rapide et compatible avec tous les systèmes.
       </p>
       {!open ? (
         <button type="button" onClick={() => setOpen(true)}>
-          Preview conversion
+          Aperçu de la conversion
         </button>
       ) : (
         <>
           <div className="eng-diff">
             <div>
-              <h4>Now</h4>
+              <h4>Avant</h4>
               <pre>{preview.before.join("\n")}</pre>
             </div>
             <div>
-              <h4>After</h4>
+              <h4>Après</h4>
               <pre>{preview.after.join("\n")}</pre>
             </div>
           </div>
           <div className="eng-actions">
             <button type="button" onClick={convert} disabled={busy}>
-              Convert
+              Convertir
             </button>
             <button type="button" onClick={() => setOpen(false)} disabled={busy}>
-              Cancel
+              Annuler
             </button>
           </div>
         </>
@@ -219,12 +219,12 @@ function SearchShortcutRow() {
       const key = engineKey(e);
       const mods = [e.ctrlKey && "CTRL", e.altKey && "ALT", e.shiftKey && "SHIFT"].filter(Boolean) as string[];
       if (!key) {
-        setError("That key cannot be used. Try a letter, number, F key or Space.");
+        setError("Cette touche ne peut pas être utilisée. Essayez une lettre, un chiffre, une touche F ou Espace.");
         setRecording(false);
         return;
       }
       if (mods.length === 0) {
-        setError("Hold Ctrl or Alt while you press the key.");
+        setError("Maintenez Ctrl ou Alt en appuyant sur la touche.");
         setRecording(false);
         return;
       }
@@ -239,8 +239,8 @@ function SearchShortcutRow() {
   const parts = value === "OFF" ? [] : value.split("+");
   return (
     <SettingsRow
-      title="Open the search box"
-      help={value === "OFF" ? "Off. Choose a shortcut to turn it on." : "Press this anywhere to find a phrase."}
+      title="Ouvrir la recherche"
+      help={value === "OFF" ? "Désactivée. Choisissez un raccourci pour l’activer." : "Utilisez ce raccourci n’importe où pour rechercher une phrase."}
       below={
         error ? (
           <p className="st-notice" role="alert">
@@ -251,7 +251,7 @@ function SearchShortcutRow() {
     >
       {recording ? (
         <span className="st-keys" role="status">
-          Press the keys you want…
+          Appuyez sur les touches souhaitées…
         </span>
       ) : (
         <span className="st-keys">
@@ -272,7 +272,7 @@ function SearchShortcutRow() {
           setRecording((r) => !r);
         }}
       >
-        {recording ? "Cancel" : busy ? "Saving..." : "Change"}
+        {recording ? "Annuler" : busy ? "Enregistrement…" : "Modifier"}
       </button>
     </SettingsRow>
   );
@@ -310,19 +310,19 @@ export function ExpansionSection() {
 
   if (!run) return null;
   return (
-    <SettingsGroup title="Expansion and search">
+    <SettingsGroup title="Développement et recherche">
       {!run.running && (
         <SettingsRow
-          title="Expansion is off"
-          help={run.stopped_by_user ? "You turned it off. Phrases do not expand until you turn it on." : "Phrases are not expanding."}
+          title="Le développement est désactivé"
+          help={run.stopped_by_user ? "Vous l’avez désactivé. Les phrases ne se développent pas tant que vous ne le réactivez pas." : "Les phrases ne se développent pas."}
         >
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void act("engine_start")}>
-            Turn on
+            Activer
           </button>
         </SettingsRow>
       )}
       <SwitchRow
-        title="Start when I sign in to this computer"
+        title="Lancer à l’ouverture de session"
         checked={run.at_login}
         disabled={busy}
         onChange={(on) => void act("engine_set_at_login", { on })}

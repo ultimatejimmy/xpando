@@ -34,18 +34,18 @@ interface Summary {
 }
 
 const RANGES: { id: Range; label: string; previous: string | null }[] = [
-  { id: "today", label: "Today", previous: null },
-  { id: "week", label: "7 days", previous: "the 7 days before" },
-  { id: "month", label: "30 days", previous: "the 30 days before" },
-  { id: "all", label: "All time", previous: null },
+  { id: "today", label: "Aujourd’hui", previous: null },
+  { id: "week", label: "7 jours", previous: "les 7 jours précédents" },
+  { id: "month", label: "30 jours", previous: "les 30 jours précédents" },
+  { id: "all", label: "Depuis toujours", previous: null },
 ];
 
 const WORKDAY_SECONDS = 8 * 3600;
 
-/** "7 h 04 min", "12 min", "40 sec". */
+/** "7 h 04 min", "12 min", "40 s". */
 export function formatDuration(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
-  if (s < 60) return `${s} sec`;
+  if (s < 60) return `${s} s`;
   const totalMin = Math.round(s / 60);
   if (totalMin < 60) return `${totalMin} min`;
   const h = Math.floor(totalMin / 60);
@@ -53,17 +53,17 @@ export function formatDuration(seconds: number): string {
   return `${h} h ${String(m).padStart(2, "0")} min`;
 }
 
-const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-const count = new Intl.NumberFormat();
+const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const count = new Intl.NumberFormat("fr-FR");
 
 function dayLabel(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  return new Date(y, m - 1, d).toLocaleDateString("fr-FR", { weekday: "short", month: "short", day: "numeric" });
 }
 
 export function StatsButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="btn btn-icon" aria-label="Your savings" title="Your savings" onClick={onClick}>
+    <button type="button" className="btn btn-icon" aria-label="Vos économies" title="Vos économies" onClick={onClick}>
       <ChartColumnBig size={18} aria-hidden="true" />
     </button>
   );
@@ -125,10 +125,10 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
   const maxTop = Math.max(1, ...(data?.top.map((t) => t.seconds_saved) ?? [1]));
 
   return (
-    <Dialog title="Your savings" labelId={titleId} dialog={dialog}>
+    <Dialog title="Vos économies" labelId={titleId} dialog={dialog}>
       <div className="stats">
         <div className="stats-bar">
-          <div className="stats-seg" role="radiogroup" aria-label="Period">
+          <div className="stats-seg" role="radiogroup" aria-label="Période">
             {RANGES.map((r) => (
               <button
                 key={r.id}
@@ -152,9 +152,9 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
 
         {data && !data.enabled && (
           <p className="stats-note">
-            Statistics are paused, so new expansions are not counted.{" "}
+            Les statistiques sont en pause : les nouveaux développements ne sont pas comptabilisés.{" "}
             <button type="button" className="stats-link" onClick={() => setEnabled(true)}>
-              Turn on
+              Activer
             </button>
           </p>
         )}
@@ -162,24 +162,24 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
         <div className="stats-grid">
         <div className="stats-main">
         <section className="stats-hero" aria-live="polite">
-          <p className="stats-hero-k">xpando saved you</p>
+          <p className="stats-hero-k">Temps économisé avec xpando</p>
           <p className="stats-hero-v">{data ? formatDuration(data.seconds_saved) : "..."}</p>
           {data && (
             <p className="stats-hero-s">
               {data.money_saved !== null ? (
                 <>
-                  about {money.format(data.money_saved)} of your time
+                  environ {money.format(data.money_saved)} de temps économisé
                   {data.seconds_saved >= 0.1 * WORKDAY_SECONDS &&
-                    `, roughly ${(data.seconds_saved / WORKDAY_SECONDS).toFixed(1)} workdays`}
+                    `, soit environ ${(data.seconds_saved / WORKDAY_SECONDS).toFixed(1)} jours de travail`}
                 </>
               ) : (
-                <>Add your pay below to see what that is worth.</>
+                <>Ajoutez votre rémunération ci-dessous pour estimer sa valeur.</>
               )}
               {change !== null && (
                 <>
                   {" "}
                   · {change >= 0 ? "+" : ""}
-                  {change}% vs {rangeInfo.previous}
+                  {change} % par rapport à {rangeInfo.previous}
                 </>
               )}
             </p>
@@ -188,33 +188,33 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
 
         <div className="stats-tiles">
           <div className="stats-tile">
-            <p className="k">Expansions</p>
+            <p className="k">Développements</p>
             <p className="v">{count.format(data?.expansions ?? 0)}</p>
           </div>
           <div className="stats-tile">
-            <p className="k">Characters</p>
+            <p className="k">Caractères</p>
             <p className="v">{count.format(data?.chars ?? 0)}</p>
           </div>
           <div className="stats-tile">
-            <p className="k">Typing speed</p>
-            <p className="v">{Math.round(data?.wpm ?? 0)} WPM</p>
+            <p className="k">Vitesse de frappe</p>
+            <p className="v">{Math.round(data?.wpm ?? 0)} mots/min</p>
             <p className="s">
               {data?.settings.speed_mode === "manual"
-                ? "set by you"
+                ? "définie par vous"
                 : data?.wpm_measured
-                  ? "measured"
-                  : "estimated, still learning"}
+                  ? "mesurée"
+                  : "estimée, en cours d’apprentissage"}
             </p>
           </div>
           <div className="stats-tile">
-            <p className="k">Best day</p>
+            <p className="k">Meilleur jour</p>
             <p className="v">{count.format(data?.best_day ?? 0)}</p>
           </div>
         </div>
 
         {testing && data ? (
           <section>
-            <h3 className="stats-h">Typing test</h3>
+            <h3 className="stats-h">Test de vitesse de frappe</h3>
             <TypingTest
               onUse={(wpm) => {
                 saveSettings({ ...data.settings, speed_mode: "manual", manual_wpm: wpm });
@@ -226,11 +226,11 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
         ) : (
           <>
         <section>
-          <h3 className="stats-h">Expansions per day</h3>
+          <h3 className="stats-h">Développements par jour</h3>
           <div
             className="stats-bars"
             role="img"
-            aria-label={`Expansions per day over the last ${data?.days.length ?? 14} days. ${
+            aria-label={`Développements par jour au cours des ${data?.days.length ?? 14} derniers jours. ${
               data?.days.map((d) => `${dayLabel(d.date)}: ${d.count}`).join(", ") ?? ""
             }`}
           >
@@ -243,10 +243,10 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
         </section>
 
         <section>
-          <h3 className="stats-h">Top phrases by time saved</h3>
+          <h3 className="stats-h">Phrases les plus efficaces (temps économisé)</h3>
           {data && data.top.length === 0 ? (
             <p className="stats-empty">
-              No expansions yet in this period. Type a trigger and your savings show up here.
+              Aucun développement pour cette période. Saisissez un déclencheur pour voir vos économies ici.
             </p>
           ) : (
             <ol className="stats-top">
@@ -292,7 +292,7 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
 
         <div className="st-footer">
           <button type="button" className="btn btn-primary" onClick={dialog.close}>
-            Done
+            Terminé
           </button>
         </div>
       </div>
@@ -368,9 +368,9 @@ function SavingsSettings({
   const s = data.settings;
   const set = (patch: Partial<StatsSettings>) => onSave({ ...s, ...patch });
   return (
-    <SettingsGroup title="Savings settings">
-      <SettingsRow title="Pay type" help="Used to turn the time you save into money.">
-        <div className="stats-seg" role="radiogroup" aria-label="Pay type">
+    <SettingsGroup title="Paramètres des économies">
+      <SettingsRow title="Type de rémunération" help="Permet de convertir le temps économisé en argent.">
+        <div className="stats-seg" role="radiogroup" aria-label="Type de rémunération">
           {(["hourly", "salaried"] as const).map((p) => (
             <button
               key={p}
@@ -380,54 +380,54 @@ function SavingsSettings({
               className={s.pay_type === p ? "on" : ""}
               onClick={() => set({ pay_type: p })}
             >
-              {p === "hourly" ? "Hourly" : "Salaried"}
+              {p === "hourly" ? "À l’heure" : "Salarié"}
             </button>
           ))}
         </div>
       </SettingsRow>
       {s.pay_type === "hourly" ? (
-        <SettingsRow title="Hourly rate">
-          <NumberField label="Hourly rate" prefix="$" suffix="per hour" value={s.hourly_rate} onCommit={(n) => set({ hourly_rate: n })} />
+        <SettingsRow title="Taux horaire">
+          <NumberField label="Taux horaire" prefix="$" suffix="par heure" value={s.hourly_rate} onCommit={(n) => set({ hourly_rate: n })} />
         </SettingsRow>
       ) : (
         <SettingsRow
-          title="Yearly pay"
+          title="Salaire annuel"
           help={
             data.hourly_rate !== null
-              ? `Works out to ${money.format(data.hourly_rate)} per hour (${s.hours_per_week} hours a week, 52 weeks).`
-              : "Enter your yearly pay and the hours you work each week."
+              ? `Soit ${money.format(data.hourly_rate)} par heure (${s.hours_per_week} heures par semaine, 52 semaines).`
+              : "Saisissez votre salaire annuel et le nombre d’heures travaillées par semaine."
           }
           below={
             <div className="stats-below">
-              <NumberField label="Yearly pay" prefix="$" suffix="a year" width={104} value={s.annual_salary} onCommit={(n) => set({ annual_salary: n })} />
-              <NumberField label="Hours per week" suffix="hours a week" width={56} value={s.hours_per_week} onCommit={(n) => set({ hours_per_week: n })} />
+              <NumberField label="Salaire annuel" prefix="$" suffix="par an" width={104} value={s.annual_salary} onCommit={(n) => set({ annual_salary: n })} />
+              <NumberField label="Heures par semaine" suffix="h par semaine" width={56} value={s.hours_per_week} onCommit={(n) => set({ hours_per_week: n })} />
             </div>
           }
         />
       )}
       <SettingsRow
-        title="Typing speed"
+        title="Vitesse de frappe"
         help={
           <>
             {s.speed_mode === "auto"
               ? data.wpm_measured
-                ? `Measured as you type: ${Math.round(data.wpm)} WPM. Only timing and character counts are kept, never what you type.`
-                : "Measured as you type, nothing to set up. Until it has seen enough, 40 WPM is assumed."
-              : "The speed you entered."}{" "}
+                ? `Mesurée pendant la saisie : ${Math.round(data.wpm)} mots/min. Seuls la durée et le nombre de caractères sont conservés, jamais le texte saisi.`
+                : "Mesurée pendant la saisie, sans rien configurer. En attendant d’avoir assez de données, la vitesse supposée est de 40 mots/min."
+              : "La vitesse que vous avez indiquée."}{" "}
             <button type="button" className="stats-link" onClick={onToggleTest}>
-              {testing ? "Close the test" : "Prefer to check it? Try a 30 s test."}
+              {testing ? "Fermer le test" : "Vous préférez la vérifier ? Faites un test de 30 s."}
             </button>
           </>
         }
         below={
           s.speed_mode === "manual" ? (
             <div className="stats-below">
-              <NumberField label="Words per minute" suffix="WPM" width={56} value={s.manual_wpm} onCommit={(n) => set({ manual_wpm: Math.max(1, n) })} />
+              <NumberField label="Mots par minute" suffix="mots/min" width={56} value={s.manual_wpm} onCommit={(n) => set({ manual_wpm: Math.max(1, n) })} />
             </div>
           ) : undefined
         }
       >
-        <div className="stats-seg" role="radiogroup" aria-label="Typing speed">
+        <div className="stats-seg" role="radiogroup" aria-label="Vitesse de frappe">
           {(["auto", "manual"] as const).map((m) => (
             <button
               key={m}
@@ -437,30 +437,30 @@ function SavingsSettings({
               className={s.speed_mode === m ? "on" : ""}
               onClick={() => set({ speed_mode: m })}
             >
-              {m === "auto" ? "Auto" : "Manual"}
+              {m === "auto" ? "Automatique" : "Manuelle"}
             </button>
           ))}
         </div>
       </SettingsRow>
       <SwitchRow
-        title="Count my expansions"
-        help="Turn off to stop recording. Counts stay on this computer and hold no phrase text."
+        title="Compter mes développements"
+        help="Désactivez cette option pour arrêter le comptage. Les statistiques restent sur cet ordinateur et ne contiennent aucun texte de phrase."
         checked={data.enabled}
         onChange={onEnabled}
       />
-      <SettingsRow title="Reset statistics" help="Deletes the expansion history. Your pay and typing speed stay.">
+      <SettingsRow title="Réinitialiser les statistiques" help="Supprime l’historique des développements. Votre rémunération et votre vitesse de frappe sont conservées.">
         {confirmReset ? (
           <>
             <button type="button" className="btn btn-danger stats-small" onClick={onReset}>
-              Delete history
+              Supprimer l’historique
             </button>
             <button type="button" className="btn btn-quiet stats-small" onClick={onCancelReset}>
-              Keep it
+              Conserver
             </button>
           </>
         ) : (
           <button type="button" className="btn stats-small" onClick={onAskReset}>
-            Reset
+            Réinitialiser
           </button>
         )}
       </SettingsRow>
@@ -470,8 +470,8 @@ function SavingsSettings({
 
 // Arthur Conan Doyle, "A Scandal in Bohemia" (1891), public domain.
 const SAMPLE =
-  "To Sherlock Holmes she is always the woman. I have seldom heard him mention her under any other name. In his eyes she eclipses and predominates the whole of her sex. It was not that he felt any emotion akin to love for Irene Adler. All emotions, and that one particularly, were abhorrent to his cold, precise but admirably balanced mind.";
-const SOURCE = "Arthur Conan Doyle, A Scandal in Bohemia";
+  "Pour Sherlock Holmes, elle est toujours la femme. Je l’ai rarement entendu la désigner autrement. À ses yeux, elle éclipse et domine toutes les autres femmes. Ce n’est pas qu’il éprouve pour Irène Adler un sentiment proche de l’amour. Toutes les émotions, et celle-ci en particulier, répugnent à son esprit froid, précis et admirablement équilibré.";
+const SOURCE = "Arthur Conan Doyle, Un scandale en Bohême";
 const TEST_SECONDS = 30;
 
 /** A 30 second typing test; the clock starts at the first key. */
@@ -539,8 +539,8 @@ function TypingTest({ onUse, onClose }: { onUse: (wpm: number) => void; onClose:
         className="field"
         ref={area}
         rows={2}
-        aria-label="Type the passage above"
-        placeholder="Start typing the passage above. The 30 seconds begin at your first key."
+        aria-label="Saisissez le texte ci-dessus"
+        placeholder="Commencez à saisir le texte ci-dessus. Les 30 secondes commencent à la première touche."
         value={typed}
         disabled={result !== null}
         onChange={(e) => onChange(e.target.value)}
@@ -550,16 +550,16 @@ function TypingTest({ onUse, onClose }: { onUse: (wpm: number) => void; onClose:
           <span className="stats-test-time">{left === null ? "30 s" : `${left} s`}</span>
         ) : (
           <>
-            <strong>{result} WPM</strong>
+            <strong>{result} mots/min</strong>
             <button type="button" className="btn btn-primary" onClick={() => onUse(result)}>
-              Use this speed
+              Utiliser cette vitesse
             </button>
             <button type="button" className="btn" onClick={again}>
               {t("data.try_again")}
             </button>
           </>
         )}
-        <button type="button" className="btn btn-quiet" onClick={onClose} aria-label="Close the test">
+        <button type="button" className="btn btn-quiet" onClick={onClose} aria-label="Fermer le test">
           <X size={16} aria-hidden="true" />
         </button>
       </div>

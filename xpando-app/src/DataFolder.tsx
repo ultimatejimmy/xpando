@@ -122,19 +122,19 @@ function Dialog({
 }
 
 function fileLabel(file: string): string {
-  return file.replace(/^match\//, "").replace(/^config\//, "App settings: ");
+  return file.replace(/^match\//, "").replace(/^config\//, "Paramètres de l’application : ");
 }
 
 function Summary({ report }: { report: CopyReport }) {
   return (
     <>
       <p>
-        Copied {report.copied.length} {report.copied.length === 1 ? "file" : "files"}.
-        {report.already_there.length > 0 && ` ${report.already_there.length} already there and kept as they were.`}
+        {report.copied.length} {report.copied.length === 1 ? "fichier copié" : "fichiers copiés"}.
+        {report.already_there.length > 0 && ` ${report.already_there.length} déjà présents et conservés.`}
       </p>
       {report.skipped.length > 0 && (
         <details className="df-details">
-          <summary>{report.skipped.length} not copied</summary>
+          <summary>{report.skipped.length} non copiés</summary>
           <ul>
             {report.skipped.map((s) => (
               <li key={s.file}>
@@ -146,7 +146,7 @@ function Summary({ report }: { report: CopyReport }) {
       )}
       {report.failed.length > 0 && (
         <div className="fm-problem" role="alert">
-          {report.failed.length} could not be copied:
+          {report.failed.length} n’ont pas pu être copiés :
           <ul>
             {report.failed.map((s) => (
               <li key={s.file}>
@@ -205,12 +205,12 @@ export function DataBanners({
           <AlertTriangle size={18} aria-hidden="true" />
           <div className="df-banner-body">
             <strong>
-              {conflicts.length === 1 ? "1 file looks" : `${conflicts.length} files look`} like a copy made by your sync
-              service.
+              {conflicts.length === 1 ? "1 fichier semble être" : `${conflicts.length} fichiers semblent être`} une copie créée par votre service de synchronisation.
             </strong>
             <p>
-              xpando loads these like any other file, so a phrase can expand twice or an older version can win. Open the
-              data folder, keep the version you want and delete the other.
+              xpando les charge comme n’importe quel autre fichier : une phrase peut donc se développer deux fois ou
+              une ancienne version peut l’emporter. Ouvrez le dossier de données, conservez la version souhaitée et
+              supprimez l’autre.
             </p>
             <ul>
               {conflicts.map((c) => (
@@ -219,15 +219,15 @@ export function DataBanners({
                   {c.original && (
                     <>
                       {" "}
-                      (copy of <code>{c.original}</code>
-                      {c.original_exists ? "" : ", which is not here"})
+                      (copie de <code>{c.original}</code>
+                      {c.original_exists ? "" : ", introuvable"})
                     </>
                   )}
                 </li>
               ))}
             </ul>
           </div>
-          <button type="button" className="btn btn-icon" aria-label="Hide this message" onClick={() => setHidden(conflictKey)}>
+          <button type="button" className="btn btn-icon" aria-label="Masquer ce message" onClick={() => setHidden(conflictKey)}>
             <X size={16} aria-hidden="true" />
           </button>
         </div>
@@ -285,37 +285,38 @@ export function ImportDialog({
   };
 
   return (
-    <Dialog title={report ? "Import finished" : "Bring your espanso phrases to xpando?"} dialog={dialog}>
+    <Dialog title={report ? "Importation terminée" : "Importer vos phrases espanso dans xpando ?"} dialog={dialog}>
       {report ? (
         <>
           <Summary report={report} />
           <div className="fm-buttons">
             <button type="button" className="btn btn-primary" autoFocus onClick={() => dialog.ref.current?.close()}>
-              Done
+              Terminé
             </button>
           </div>
         </>
       ) : (
         <>
           <p>
-            xpando found your espanso setup in <code>{preview.source}</code>. It can copy your phrases and app settings
-            into its own folder. Your espanso files are only read: they are not changed, moved or deleted.
+            xpando a trouvé votre configuration espanso dans <code>{preview.source}</code>. Il peut copier vos phrases
+            et les paramètres des applications dans son propre dossier. Vos fichiers espanso seront uniquement lus :
+            ils ne seront ni modifiés, ni déplacés, ni supprimés.
           </p>
           <p className="fm-help">
-            {toCopy} {toCopy === 1 ? "file" : "files"} will be copied.
-            {preview.files.length > toCopy && ` ${preview.files.length - toCopy} already exist in xpando and are kept.`}
+            {toCopy} {toCopy === 1 ? "fichier sera copié" : "fichiers seront copiés"}.
+            {preview.files.length > toCopy && ` ${preview.files.length - toCopy} existent déjà dans xpando et seront conservés.`}
           </p>
-          <ul className="df-files" aria-label="Files to copy">
+          <ul className="df-files" aria-label="Fichiers à copier">
             {preview.files.map((f) => (
               <li key={f.file}>
                 <code>{fileLabel(f.file)}</code>
-                {f.exists_in_destination && <span className="df-note"> already in xpando, kept</span>}
+                {f.exists_in_destination && <span className="df-note"> déjà présent dans xpando, conservé</span>}
               </li>
             ))}
           </ul>
           {(preview.skipped.length > 0 || preview.unreadable.length > 0) && (
             <details className="df-details">
-              <summary>{preview.skipped.length + preview.unreadable.length} will not be copied</summary>
+              <summary>{preview.skipped.length + preview.unreadable.length} ne seront pas copiés</summary>
               <ul>
                 {[...preview.skipped, ...preview.unreadable].map((s) => (
                   <li key={s.file}>
@@ -333,13 +334,13 @@ export function ImportDialog({
           <div className="fm-buttons">
             <button type="button" className="btn btn-primary" autoFocus disabled={busy} onClick={run}>
               <FolderInput size={16} aria-hidden="true" />
-              Import
+              Importer
             </button>
             <button type="button" className="btn" disabled={busy} onClick={() => dialog.ref.current?.close()}>
-              Not now
+              Plus tard
             </button>
             <button type="button" className="btn btn-quiet" disabled={busy} onClick={never}>
-              Don't ask again
+              Ne plus demander
             </button>
           </div>
         </>
@@ -410,7 +411,7 @@ export function SettingsDialog({
         }
       })
       .catch((e) =>
-        setError(String(e) || "The folder dialog could not be opened. Type the folder path in the box instead."),
+        setError(String(e) || "Impossible d’ouvrir la fenêtre de sélection. Saisissez le chemin du dossier à la place."),
       );
   };
 
@@ -435,7 +436,7 @@ export function SettingsDialog({
           dialog.ref.current?.close();
           onOffer(p);
         } else {
-          setNote("No espanso phrases were found on this computer.");
+          setNote("Aucune phrase espanso n’a été trouvée sur cet ordinateur.");
         }
       })
       .catch((e) => setError(String(e)));
@@ -447,14 +448,14 @@ export function SettingsDialog({
     <Dialog title={t("settings")} dialog={dialog}>
       {step.kind === "view" && (
         <>
-          <SettingsGroup title="Data folder">
+          <SettingsGroup title="Dossier de données">
             <SettingsRow
-              title="Your phrases are saved here"
+              title="Vos phrases sont enregistrées ici"
               help={
                 <>
-                  {info?.is_default ? "Default folder. " : "You chose this folder. "}
-                  Pick a folder in OneDrive, Google Drive or Dropbox to back up your phrases or use them on another
-                  computer.
+                  {info?.is_default ? "Dossier par défaut. " : "Dossier choisi par vos soins. "}
+                  Choisissez un dossier OneDrive, Google Drive ou Dropbox pour sauvegarder vos phrases ou les utiliser
+                  sur un autre ordinateur.
                 </>
               }
               below={
@@ -479,7 +480,7 @@ export function SettingsDialog({
                     apply(null, false);
                   }}
                 >
-                  Use default
+                  Utiliser le dossier par défaut
                 </button>
               )}
               <button
@@ -492,17 +493,17 @@ export function SettingsDialog({
                   setError(null);
                 }}
               >
-                Change...
+                Modifier…
               </button>
             </SettingsRow>
             <SettingsRow
-              title="Import from espanso"
-              help="Copies phrases from an espanso setup on this computer. Your espanso files are not changed."
+              title="Importer depuis espanso"
+              help="Copie les phrases d’une configuration espanso présente sur cet ordinateur. Vos fichiers espanso ne sont pas modifiés."
               below={note ? <p className="st-notice">{note}</p> : undefined}
             >
               <button type="button" className="btn" onClick={findEspanso}>
                 <FolderInput size={16} aria-hidden="true" />
-                Find phrases
+                Rechercher des phrases
               </button>
             </SettingsRow>
           </SettingsGroup>
@@ -517,7 +518,7 @@ export function SettingsDialog({
           )}
           <div className="st-footer">
             <button type="button" className="btn btn-primary" autoFocus onClick={close}>
-              Close
+              Fermer
             </button>
           </div>
         </>
@@ -525,9 +526,9 @@ export function SettingsDialog({
 
       {step.kind === "choose" && (
         <>
-          <p className="fm-help">Choose the folder where xpando should keep your phrases.</p>
+          <p className="fm-help">Choisissez le dossier dans lequel xpando doit conserver vos phrases.</p>
           <div className="fm-form">
-            <label htmlFor={inputId}>Folder</label>
+            <label htmlFor={inputId}>Dossier</label>
             <div className="df-row">
               <input
                 id={inputId}
@@ -536,7 +537,7 @@ export function SettingsDialog({
                 value={text}
                 autoFocus
                 spellCheck={false}
-                placeholder="For example C:\Users\you\OneDrive\xpando"
+                placeholder="Par exemple C:\Users\vous\OneDrive\xpando"
                 onChange={(e) => {
                   setText(e.target.value);
                   setCheck(null);
@@ -548,7 +549,7 @@ export function SettingsDialog({
                 }}
               />
               <button type="button" className="btn" onClick={browse}>
-                <FolderOpen size={16} aria-hidden="true" /> Browse…
+                <FolderOpen size={16} aria-hidden="true" /> Parcourir…
               </button>
             </div>
             {check && !check.ok && (
@@ -559,10 +560,10 @@ export function SettingsDialog({
             {check?.ok && (
               <p className="fm-help">
                 {check.will_create
-                  ? "This folder does not exist yet. xpando will create it."
+                  ? "Ce dossier n’existe pas encore. xpando le créera."
                   : check.has_data
-                    ? "This folder already has phrases in it. xpando will use them; nothing there is overwritten."
-                    : "This folder is ready."}
+                    ? "Ce dossier contient déjà des phrases. xpando les utilisera sans rien écraser."
+                    : "Ce dossier est prêt."}
               </p>
             )}
           </div>
@@ -585,10 +586,10 @@ export function SettingsDialog({
                   .catch((e) => setError(String(e)))
               }
             >
-              Next
+              Suivant
             </button>
             <button type="button" className="btn" onClick={() => setStep({ kind: "view" })}>
-              Back
+              Retour
             </button>
           </div>
         </>
@@ -597,10 +598,10 @@ export function SettingsDialog({
       {step.kind === "ask" && (
         <>
           <p>
-            Copy your existing phrases to <code>{step.check.path}</code>?
+            Copier vos phrases existantes vers <code>{step.check.path}</code> ?
           </p>
           <p className="fm-help">
-            Copying keeps everything. The old folder stays where it is, and nothing already in the new folder is replaced.
+            La copie conserve tout. L’ancien dossier reste à son emplacement et aucun élément du nouveau dossier ne sera remplacé.
           </p>
           {error && (
             <p className="fm-problem" role="alert">
@@ -609,13 +610,13 @@ export function SettingsDialog({
           )}
           <div className="fm-buttons">
             <button type="button" className="btn btn-primary" autoFocus disabled={busy} onClick={() => apply(step.check.path, true)}>
-              Copy my phrases
+              Copier mes phrases
             </button>
             <button type="button" className="btn" disabled={busy} onClick={() => apply(step.check.path, false)}>
-              {step.check.has_data ? "Just use this folder" : "Start empty"}
+              {step.check.has_data ? "Utiliser ce dossier tel quel" : "Démarrer avec un dossier vide"}
             </button>
             <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setStep({ kind: "choose" })}>
-              Back
+              Retour
             </button>
           </div>
         </>
@@ -625,17 +626,17 @@ export function SettingsDialog({
         <>
           {step.result.switched ? (
             <p>
-              xpando now uses <code>{step.result.path}</code>.
+              xpando utilise maintenant <code>{step.result.path}</code>.
             </p>
           ) : (
             <p className="fm-problem" role="alert">
-              Some files could not be copied, so xpando kept using the old folder.
+              Certains fichiers n’ont pas pu être copiés ; xpando a donc conservé l’ancien dossier.
             </p>
           )}
           {step.result.report && <Summary report={step.result.report} />}
           <div className="fm-buttons">
             <button type="button" className="btn btn-primary" autoFocus onClick={close}>
-              Done
+              Terminé
             </button>
           </div>
         </>

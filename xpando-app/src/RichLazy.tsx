@@ -17,7 +17,7 @@ export function RichBodyEditor(props: {
   handleRef?: Ref<RichHandle>;
 }) {
   return (
-    <Suspense fallback={<p className="rt-hint">Loading the editor…</p>}>
+    <Suspense fallback={<p className="rt-hint">Chargement de l’éditeur…</p>}>
       <Editor {...props} />
     </Suspense>
   );

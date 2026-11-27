@@ -53,7 +53,7 @@ export function BodyModeSwitch({ mode, body, onSwitch }: SwitchProps) {
     }
     try {
       const c = await invoke<HtmlConversion>("plain_to_html", { text: body });
-      setNote(c.lost.length > 0 ? `Changed while converting: ${listWords(c.lost)}.` : null);
+      setNote(c.lost.length > 0 ? `Éléments modifiés pendant la conversion : ${listWords(c.lost)}.` : null);
       finish("rich", c.html, "plain", body);
     } catch (e) {
       setError(String(e));
@@ -85,23 +85,23 @@ export function BodyModeSwitch({ mode, body, onSwitch }: SwitchProps) {
 
   return (
     <div className="rt-switch-wrap">
-      <div className="rt-switch" role="group" aria-label="Text format">
+      <div className="rt-switch" role="group" aria-label="Format du texte">
         <button type="button" className="rt-seg" aria-pressed={mode === "plain"} onClick={() => mode !== "plain" && void toPlain(false)}>
-          Plain text
+          Texte brut
         </button>
         <button type="button" className="rt-seg" aria-pressed={mode === "rich"} onClick={() => mode !== "rich" && void toRich()}>
-          Rich text
+          Texte enrichi
         </button>
       </div>
       {pending && (
         <div className="rt-confirm" role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
-          <span className="grow">Plain text can't hold {listWords(pending.lost)}. Switching removes it.</span>
+          <span className="grow">Le texte brut ne peut pas conserver {listWords(pending.lost)}. Le changement de format les supprimera.</span>
           <button type="button" className="btn" onClick={() => void toPlain(true)}>
-            Switch to plain text
+            Passer au texte brut
           </button>
           <button type="button" className="btn" onClick={() => setPending(null)}>
-            Keep rich text
+            Conserver le texte enrichi
           </button>
         </div>
       )}
