@@ -81,6 +81,11 @@ fn daemon_main(args: CliModuleArgs) -> i32 {
         return DAEMON_ALREADY_RUNNING;
     }
 
+    // A fresh config folder has no default.yml, which espanso cannot start without.
+    if let Err(err) = crate::config::ensure_default_config_file(&paths.config) {
+        error!("unable to create the default config file: {err:?}");
+    }
+
     // TODO: we might need to check preconditions: accessibility on macOS, presence of binaries on Linux, etc
 
     // This variable holds the current troubleshooter guard.
