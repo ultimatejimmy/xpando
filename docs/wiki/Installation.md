@@ -24,7 +24,7 @@ Sometimes the macOS file is missing from a release for a while. The release note
 
 1. Download `xpando_<version>_x64-setup.exe`.
 2. Optional but recommended: [check the download](#check-your-download).
-3. Run the installer and follow the steps.
+3. Run the installer, choose English or French in the language prompt, and follow the steps. This choice changes the installer and uninstaller language; the app's language can be changed separately in its settings.
 4. Start xpando from the Start menu.
 
 ### "Windows protected your PC"
