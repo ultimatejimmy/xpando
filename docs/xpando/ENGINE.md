@@ -49,8 +49,22 @@ bundles it as a Tauri sidecar:
 
 Still open: starting the engine from the app (`service`/`daemon`, M5/M6) and making sure the
 installer does not register a second competing service; macOS signing/notarization of the
-engine; Linux: the engine links wxWidgets dynamically, so the deb needs a `libwxgtk3.*`
-dependency and the AppImage must bundle it, and the Wayland variant needs the `wayland` feature.
+engine; Linux: the Wayland variant needs the `wayland` feature.
+
+### Linux: wxWidgets in the .deb
+
+The engine links wxWidgets 3.0 dynamically (built on Ubuntu 22.04), but Ubuntu 24.04, Debian 12 and
+newer only package 3.2, whose libraries have other names, so the .deb cannot just depend on a
+package. Instead the .deb carries the libraries: `scripts/stage-linux-libs.sh` copies the
+`libwx_*` libraries (and `libtiff.so.5`, which they need and newer distributions no longer have)
+into `xpando-app/src-tauri/linux-libs`, `tauri.release.conf.json` installs that folder as
+`/usr/lib/xpando`, and `scripts/build-engine.sh` links the engine with the rpath
+`$ORIGIN/../lib/xpando` (as DT_RPATH, so the libraries' own dependencies are found there too).
+Everything else is a declared dependency (`deb.depends` in `tauri.release.conf.json`). The AppImage
+bundles its libraries as before. `scripts/check-deb.sh` installs the finished .deb on clean
+Ubuntu 22.04, Ubuntu 24.04 and Debian 12 containers and checks that no library is missing and that
+`xpando-engine --version` runs; `release.yml` runs it and leaves a failing .deb out of the release.
+Not yet run in CI: try it with a `-beta` tag.
 
 ## Building the engine
 
