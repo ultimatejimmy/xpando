@@ -39,7 +39,7 @@ import {
 import { RichTextView } from "./RichLazy";
 import { StatsButton, StatsDialog } from "./Stats";
 import { VarsAka, macroLabel } from "./VarsEditor";
-import { ClipboardHackOffer, EngineWarning, useEngine } from "./EnginePanels";
+import { ClipboardHackOffer, EngineWarning, useEngine, WaylandBanner } from "./EnginePanels";
 import {
   DataBanners,
   ImportDialog,
@@ -703,6 +703,7 @@ export default function App() {
         onOpenSettings={() => setSettingsOpen(true)}
       />
       <UpdateBanner u={updates} />
+      <WaylandBanner />
       {error && !dataProblem && (
         <p className="error" role="alert">
           {error}
