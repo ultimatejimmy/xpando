@@ -4,7 +4,7 @@ import { AlertTriangle, FolderInput, FolderOpen, RefreshCw, Settings as Settings
 import { UpdatesSection, type UpdatesApi } from "./Updates";
 import { ExpansionSection } from "./EnginePanels";
 import { SettingsGroup, SettingsRow } from "./SettingsParts";
-import { t } from "./translations/useTranslation";
+import { t, useTranslation } from "./translations/useTranslation";
 import "./data.css";
 
 /** A pasted path: surrounding spaces and quotes ("Copy as path" adds quotes) are removed. */
@@ -381,6 +381,7 @@ export function SettingsDialog({
   onChanged: () => void;
   onOffer: (preview: ImportPreview) => void;
 }) {
+  const { language, setLanguage } = useTranslation();
   const dialog = useDialog(onClose);
   const [step, setStep] = useState<Step>({ kind: "view" });
   const [text, setText] = useState("");
@@ -448,14 +449,26 @@ export function SettingsDialog({
     <Dialog title={t("settings")} dialog={dialog}>
       {step.kind === "view" && (
         <>
-          <SettingsGroup title="Dossier de données">
+          <SettingsGroup title={t("settings.language")}>
+            <SettingsRow title={t("settings.language_row")} help={t("settings.language_help")}>
+              <select
+                className="field"
+                aria-label={t("settings.language_row")}
+                value={language}
+                onChange={(event) => setLanguage(event.target.value === "en" ? "en" : "fr")}
+              >
+                <option value="fr">Français</option>
+                <option value="en">English</option>
+              </select>
+            </SettingsRow>
+          </SettingsGroup>
+          <SettingsGroup title={t("settings.data_folder")}>
             <SettingsRow
-              title="Vos phrases sont enregistrées ici"
+              title={t("settings.phrases_saved_here")}
               help={
                 <>
-                  {info?.is_default ? "Dossier par défaut. " : "Dossier choisi par vos soins. "}
-                  Choisissez un dossier OneDrive, Google Drive ou Dropbox pour sauvegarder vos phrases ou les utiliser
-                  sur un autre ordinateur.
+                  {info?.is_default ? t("settings.default_folder") : t("settings.custom_folder")}
+                  {t("settings.cloud_folder_help")}
                 </>
               }
               below={
@@ -480,7 +493,7 @@ export function SettingsDialog({
                     apply(null, false);
                   }}
                 >
-                  Utiliser le dossier par défaut
+                  {t("settings.use_default_folder")}
                 </button>
               )}
               <button
@@ -493,17 +506,17 @@ export function SettingsDialog({
                   setError(null);
                 }}
               >
-                Modifier…
+                {t("settings.change_folder")}
               </button>
             </SettingsRow>
             <SettingsRow
-              title="Importer depuis espanso"
-              help="Copie les phrases d’une configuration espanso présente sur cet ordinateur. Vos fichiers espanso ne sont pas modifiés."
+              title={t("settings.import_espanso")}
+              help={t("settings.import_espanso_help")}
               below={note ? <p className="st-notice">{note}</p> : undefined}
             >
               <button type="button" className="btn" onClick={findEspanso}>
                 <FolderInput size={16} aria-hidden="true" />
-                Rechercher des phrases
+                {t("settings.find_phrases")}
               </button>
             </SettingsRow>
           </SettingsGroup>
@@ -518,7 +531,7 @@ export function SettingsDialog({
           )}
           <div className="st-footer">
             <button type="button" className="btn btn-primary" autoFocus onClick={close}>
-              Fermer
+              {t("settings.close")}
             </button>
           </div>
         </>

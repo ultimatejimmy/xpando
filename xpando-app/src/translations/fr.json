@@ -35,6 +35,20 @@
   "data.unreachable": "xpando ne parvient pas à accéder à votre dossier de données.",
   "data.try_again": "Réessayer",
   "settings": "Paramètres",
+  "settings.language": "Langue",
+  "settings.language_row": "Langue de l’application",
+  "settings.language_help": "Choisissez la langue utilisée dans xpando.",
+  "settings.data_folder": "Dossier de données",
+  "settings.phrases_saved_here": "Vos phrases sont enregistrées ici",
+  "settings.default_folder": "Dossier par défaut. ",
+  "settings.custom_folder": "Dossier choisi par vos soins. ",
+  "settings.cloud_folder_help": "Choisissez un dossier OneDrive, Google Drive ou Dropbox pour sauvegarder vos phrases ou les utiliser sur un autre ordinateur.",
+  "settings.use_default_folder": "Utiliser le dossier par défaut",
+  "settings.change_folder": "Modifier…",
+  "settings.import_espanso": "Importer depuis espanso",
+  "settings.import_espanso_help": "Copie les phrases d’une configuration espanso présente sur cet ordinateur. Vos fichiers espanso ne sont pas modifiés.",
+  "settings.find_phrases": "Rechercher des phrases",
+  "settings.close": "Fermer",
   "apps.all": "Toutes les applications"
 }
 

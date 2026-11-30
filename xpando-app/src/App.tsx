@@ -1,4 +1,4 @@
-import { t } from "./translations/useTranslation";
+import { t, useTranslation } from "./translations/useTranslation";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, AppWindow, ChevronDown, Folder as FolderIcon, Library, Panda, Search } from "lucide-react";
@@ -102,13 +102,22 @@ interface Row {
 
 const ALL = "*";
 
-const KIND_LABEL: Record<string, string> = {
-  replace: t("kind.replace"),
-  html: t("kind.html"),
-  markdown: t("kind.markdown"),
-  image_path: t("kind.image_path"),
-  form: t("kind.form"),
-};
+function kindLabel(kind: string): string {
+  switch (kind) {
+    case "replace":
+      return t("kind.replace");
+    case "html":
+      return t("kind.html");
+    case "markdown":
+      return t("kind.markdown");
+    case "image_path":
+      return t("kind.image_path");
+    case "form":
+      return t("kind.form");
+    default:
+      return kind;
+  }
+}
 
 function triggerText(p: Phrase): string {
   return p.is_regex ? "regex" : p.triggers.join("  ");
@@ -211,6 +220,7 @@ function newPlaceFor(c: AppCategory | undefined): NewPlace {
 }
 
 export default function App() {
+  const { language } = useTranslation();
   const [folders, setFolders] = useState<FolderData[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -264,6 +274,10 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const updates = useUpdates();
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   // A first run with nothing to import starts with a few sample phrases in a sample folder.
   useEffect(() => {
@@ -956,7 +970,7 @@ export default function App() {
               </div>
               {advanced && <OptionChips options={current.phrase.options} />}
               {(advanced || (current.phrase.kind !== "replace" && current.phrase.kind !== "html")) && (
-                <p className="detail-meta">{KIND_LABEL[current.phrase.kind] ?? current.phrase.kind}</p>
+                <p className="detail-meta">{kindLabel(current.phrase.kind)}</p>
               )}
               {current.phrase.kind === "html" ? (
                 <RichTextView html={current.phrase.content} />
