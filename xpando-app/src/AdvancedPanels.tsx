@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, FileCode2, Penc
 import { OPERATORS } from "./search";
 import { EngineLine, type EngineStatus } from "./EnginePanels";
 import { YamlEditor, hasDraft, type SavedFolder } from "./YamlEditor";
+import { t } from "./translations/useTranslation";
 
 const STORAGE_KEY = "xpando.advanced";
 
@@ -52,7 +53,7 @@ export function AdvancedSwitch({ on, onChange }: { on: boolean; onChange: (on: b
     <label className="adv-switch">
       <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />
       <span className="adv-track" aria-hidden="true" />
-      <span>Advanced</span>
+      <span>{t("Advanced")}</span>
     </label>
   );
 }
@@ -60,11 +61,11 @@ export function AdvancedSwitch({ on, onChange }: { on: boolean; onChange: (on: b
 export function SearchHint() {
   return (
     <p className="adv-hint" id="search-hint">
-      Operators:{" "}
+      {t("Operators:")}{" "}
       {OPERATORS.map((o) => (
         <code key={o}>{o}:</code>
       ))}{" "}
-      Use "quotes" for a phrase; terms are combined with AND.
+      {t("Use \"quotes\" for a phrase; terms are combined with AND.")}
     </p>
   );
 }
@@ -73,11 +74,11 @@ export type DetailTab = "content" | "yaml";
 
 export function DetailTabs({ tab, onChange }: { tab: DetailTab; onChange: (tab: DetailTab) => void }) {
   const tabs: [DetailTab, string][] = [
-    ["content", "Content"],
+    ["content", t("Content")],
     ["yaml", "YAML"],
   ];
   return (
-    <div className="adv-tabs" role="tablist" aria-label="Phrase view">
+    <div className="adv-tabs" role="tablist" aria-label={t("Phrase view")}>
       {tabs.map(([id, label]) => (
         <button
           key={id}
@@ -102,7 +103,7 @@ export function FileMeta({ file, line }: { file: string; line: number | null }) 
       <FileCode2 size={14} aria-hidden="true" />
       <span>
         {file}
-        {line != null && ` · line ${line}`}
+        {line != null && ` · ${t("line {line}", { line })}`}
       </span>
     </p>
   );
@@ -157,7 +158,7 @@ function YamlPaneFor({ file, index, version, onSaved, onReload }: YamlPaneProps)
     };
   }, [file, index, version]);
 
-  if (state === "loading") return <p className="empty">Loading source...</p>;
+  if (state === "loading") return <p className="empty">{t("Loading source...")}</p>;
   if (state === "error") {
     return (
       <p className="error" role="alert">
@@ -168,8 +169,10 @@ function YamlPaneFor({ file, index, version, onSaved, onReload }: YamlPaneProps)
   if (state === "unavailable" || !source) {
     return (
       <p className="empty">
-        The exact source of this phrase cannot be located reliably in {file} (for example, the file uses
-        a flow-style list), so it cannot be edited here either.
+        {t(
+          "The exact source of this phrase cannot be located reliably in {file} (for example, the file uses a flow-style list), so it cannot be edited here either.",
+          { file },
+        )}
       </p>
     );
   }
@@ -197,20 +200,20 @@ function YamlPaneFor({ file, index, version, onSaved, onReload }: YamlPaneProps)
         {source.valid ? (
           <span className="adv-status adv-ok">
             <CheckCircle2 size={14} aria-hidden="true" />
-            Valid
+            {t("Valid")}
           </span>
         ) : (
           <span className="adv-status adv-bad">
             <AlertTriangle size={14} aria-hidden="true" />
-            Invalid{source.error ? `: ${source.error}` : ""}
+            {source.error ? t("Invalid: {error}", { error: source.error }) : t("Invalid")}
           </span>
         )}
         <button type="button" className="btn" onClick={() => setEditing(true)}>
           <Pencil size={16} aria-hidden="true" />
-          Edit YAML
+          {t("Edit YAML")}
         </button>
       </div>
-      <table className="adv-code" aria-label={`Source of ${file}`}>
+      <table className="adv-code" aria-label={t("Source of {file}", { file })}>
         <tbody>
           {source.lines.map((text, i) => (
             <tr key={i}>
@@ -256,15 +259,15 @@ const WORD_LABEL: Record<ConflictPhrase["word"], string> = {
 
 function conflictSummary(c: Conflict): string {
   if (c.kind === "duplicate") {
-    return `${c.trigger} is defined ${c.phrases.length} times`;
+    return t("{trigger} is defined {count} times", { trigger: c.trigger, count: c.phrases.length });
   }
-  return `${c.trigger} is a prefix of ${c.other_trigger}`;
+  return t("{trigger} is a prefix of {other}", { trigger: c.trigger, other: c.other_trigger ?? "" });
 }
 
 function conflictNote(c: Conflict): string {
-  const certainty = c.certainty === "definite" ? "Same file" : "Different files (possible)";
+  const certainty = c.certainty === "definite" ? t("Same file") : t("Different files (possible)");
   if (c.kind === "duplicate") return certainty;
-  const risk = c.low_risk ? "Lower risk: word option on the shorter trigger" : "Shorter trigger fires first";
+  const risk = c.low_risk ? t("Lower risk: word option on the shorter trigger") : t("Shorter trigger fires first");
   return `${certainty} · ${risk}`;
 }
 
@@ -299,11 +302,11 @@ export function ConflictsPanel({
   if (conflicts.length === 0) return null;
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
-    <section className="adv-conflicts" aria-label="Trigger conflicts">
+    <section className="adv-conflicts" aria-label={t("Trigger conflicts")}>
       <button type="button" className="adv-conflicts-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         <AlertTriangle size={16} aria-hidden="true" />
         <span className="grow">
-          {conflicts.length} trigger {conflicts.length === 1 ? "conflict" : "conflicts"}
+          {conflicts.length === 1 ? t("1 trigger conflict") : t("{count} trigger conflicts", { count: conflicts.length })}
         </span>
         <Chevron size={16} aria-hidden="true" />
       </button>
@@ -314,7 +317,7 @@ export function ConflictsPanel({
               <p className="adv-conflict-title">{conflictSummary(c)}</p>
               <p className="adv-conflict-note">{conflictNote(c)}</p>
               <p className="adv-conflict-help">
-                Open a phrase to change its trigger, or delete the copy you do not need.
+                {t("Open a phrase to change its trigger, or delete the copy you do not need.")}
               </p>
               <ul>
                 {c.phrases.map((p, j) => {
@@ -331,23 +334,23 @@ export function ConflictsPanel({
                       {asking === key ? (
                         <span className="adv-conflict-ask">
                           <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void remove(p.file, p.index)}>
-                            {busy ? "Deleting…" : "Delete"}
+                            {busy ? t("Deleting…") : t("Delete")}
                           </button>
                           <button type="button" className="btn" disabled={busy} onClick={() => setAsking(null)}>
-                            Keep
+                            {t("Keep")}
                           </button>
                         </span>
                       ) : (
                         <button
                           type="button"
                           className="btn adv-conflict-del"
-                          aria-label={`Delete “${p.title}” from ${p.file}`}
+                          aria-label={t("Delete “{title}” from {file}", { title: p.title, file: p.file })}
                           onClick={() => {
                             setProblem(null);
                             setAsking(key);
                           }}
                         >
-                          Delete
+                          {t("Delete")}
                         </button>
                       )}
                     </li>
@@ -377,13 +380,13 @@ export function StatusBar({
   return (
     <footer className="adv-statusbar">
       <span className="adv-status-path" title={configPath ?? undefined}>
-        Config: {configPath ?? "unknown"}
+        {t("Config: {path}", { path: configPath ?? t("unknown") })}
       </span>
       <span>
-        {phrases} {phrases === 1 ? "phrase" : "phrases"}
+        {phrases === 1 ? t("1 phrase") : t("{count} phrases", { count: phrases })}
       </span>
       <span>
-        {files} {files === 1 ? "file" : "files"}
+        {files === 1 ? t("1 file") : t("{count} files", { count: files })}
       </span>
       <EngineLine engine={engine} />
     </footer>

@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle } from "lucide-react";
 import { SettingsGroup, SettingsRow, SwitchRow } from "./SettingsParts";
+import { t } from "./translations/useTranslation";
 import "./engine.css";
 
 export type EngineKind = "stock" | "xpando" | "missing";
@@ -24,18 +25,23 @@ export function useEngine(): EngineStatus | null {
   return status;
 }
 
-const KIND_TEXT: Record<EngineKind, string> = {
-  xpando: "xpando engine",
-  stock: "a different espanso build (not xpando's)",
-  missing: "not found",
-};
+function kindText(kind: EngineKind): string {
+  switch (kind) {
+    case "xpando":
+      return t("xpando engine");
+    case "stock":
+      return t("a different espanso build (not xpando's)");
+    case "missing":
+      return t("not found");
+  }
+}
 
 /** One line for the Advanced status bar. */
 export function EngineLine({ engine }: { engine: EngineStatus | null }) {
   if (!engine) return null;
   return (
     <span title={engine.path ?? undefined}>
-      Engine: {KIND_TEXT[engine.kind]}
+      {t("Engine")}: {kindText(engine.kind)}
       {engine.version ? ` ${engine.version}` : ""}
     </span>
   );
@@ -47,7 +53,7 @@ export function EngineWarning({ engine, usesSetClipboard }: { engine: EngineStat
   return (
     <p className="eng-warning" role="alert">
       <AlertTriangle size={14} aria-hidden="true" />{" "}
-      This phrase uses a Set clipboard macro, but xpando's engine was not found, so it will not run.
+      {t("This phrase uses a Set clipboard macro, but xpando's engine was not found, so it will not run.")}
     </p>
   );
 }
@@ -108,31 +114,31 @@ export function ClipboardHackOffer<F>({
   return (
     <div className="eng-offer">
       <p>
-        The macro <span className="placeholder">{`{{${preview.candidate.name}}}`}</span> copies text with PowerShell. It can
-        be a Set clipboard macro instead, which is faster and works on every system.
+        {t("The macro")} <span className="placeholder">{`{{${preview.candidate.name}}}`}</span>{" "}
+        {t("copies text with PowerShell. It can be a Set clipboard macro instead, which is faster and works on every system.")}
       </p>
       {!open ? (
         <button type="button" onClick={() => setOpen(true)}>
-          Preview conversion
+          {t("Preview conversion")}
         </button>
       ) : (
         <>
           <div className="eng-diff">
             <div>
-              <h4>Now</h4>
+              <h4>{t("Now")}</h4>
               <pre>{preview.before.join("\n")}</pre>
             </div>
             <div>
-              <h4>After</h4>
+              <h4>{t("After")}</h4>
               <pre>{preview.after.join("\n")}</pre>
             </div>
           </div>
           <div className="eng-actions">
             <button type="button" onClick={convert} disabled={busy}>
-              Convert
+              {t("Convert")}
             </button>
             <button type="button" onClick={() => setOpen(false)} disabled={busy}>
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </>
@@ -219,12 +225,12 @@ function SearchShortcutRow() {
       const key = engineKey(e);
       const mods = [e.ctrlKey && "CTRL", e.altKey && "ALT", e.shiftKey && "SHIFT"].filter(Boolean) as string[];
       if (!key) {
-        setError("That key cannot be used. Try a letter, number, F key or Space.");
+        setError(t("That key cannot be used. Try a letter, number, F key or Space."));
         setRecording(false);
         return;
       }
       if (mods.length === 0) {
-        setError("Hold Ctrl or Alt while you press the key.");
+        setError(t("Hold Ctrl or Alt while you press the key."));
         setRecording(false);
         return;
       }
@@ -239,8 +245,8 @@ function SearchShortcutRow() {
   const parts = value === "OFF" ? [] : value.split("+");
   return (
     <SettingsRow
-      title="Open the search box"
-      help={value === "OFF" ? "Off. Choose a shortcut to turn it on." : "Press this anywhere to find a phrase."}
+      title={t("Open the search box")}
+      help={value === "OFF" ? t("Off. Choose a shortcut to turn it on.") : t("Press this anywhere to find a phrase.")}
       below={
         error ? (
           <p className="st-notice" role="alert">
@@ -251,7 +257,7 @@ function SearchShortcutRow() {
     >
       {recording ? (
         <span className="st-keys" role="status">
-          Press the keys you want…
+          {t("Press the keys you want…")}
         </span>
       ) : (
         <span className="st-keys">
@@ -272,7 +278,7 @@ function SearchShortcutRow() {
           setRecording((r) => !r);
         }}
       >
-        {recording ? "Cancel" : busy ? "Saving..." : "Change"}
+        {recording ? t("Cancel") : busy ? t("Saving...") : t("Change")}
       </button>
     </SettingsRow>
   );
@@ -310,19 +316,19 @@ export function ExpansionSection() {
 
   if (!run) return null;
   return (
-    <SettingsGroup title="Expansion and search">
+    <SettingsGroup title={t("Expansion and search")}>
       {!run.running && (
         <SettingsRow
-          title="Expansion is off"
-          help={run.stopped_by_user ? "You turned it off. Phrases do not expand until you turn it on." : "Phrases are not expanding."}
+          title={t("Expansion is off")}
+          help={run.stopped_by_user ? t("You turned it off. Phrases do not expand until you turn it on.") : t("Phrases are not expanding.")}
         >
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void act("engine_start")}>
-            Turn on
+            {t("Turn on")}
           </button>
         </SettingsRow>
       )}
       <SwitchRow
-        title="Start when I sign in to this computer"
+        title={t("Start when I sign in to this computer")}
         checked={run.at_login}
         disabled={busy}
         onChange={(on) => void act("engine_set_at_login", { on })}

@@ -5,6 +5,7 @@
 import { lazy, Suspense } from "react";
 import type { Ref } from "react";
 import type { RichHandle } from "./richtextUtil";
+import { t } from "./translations/useTranslation";
 
 const Editor = lazy(() => import("./RichTextEditor").then((m) => ({ default: m.RichBodyEditor })));
 const View = lazy(() => import("./RichTextEditor").then((m) => ({ default: m.RichTextView })));
@@ -17,7 +18,7 @@ export function RichBodyEditor(props: {
   handleRef?: Ref<RichHandle>;
 }) {
   return (
-    <Suspense fallback={<p className="rt-hint">Loading the editor…</p>}>
+    <Suspense fallback={<p className="rt-hint">{t("Loading the editor…")}</p>}>
       <Editor {...props} />
     </Suspense>
   );

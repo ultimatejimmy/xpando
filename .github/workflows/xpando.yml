@@ -73,6 +73,8 @@ jobs:
       - name: Test search parser and the app picker logic
         working-directory: xpando-app
         run: node --test --experimental-strip-types src/search.test.ts src/knownApps.test.ts src/worksInLogic.test.ts
+      - name: Check the translations are in step with the source
+        run: python scripts/sync_translations.py --check
       - name: Check Tauri shell formatting and build
         working-directory: xpando-app/src-tauri
         run: |

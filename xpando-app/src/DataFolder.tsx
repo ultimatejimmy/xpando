@@ -4,6 +4,7 @@ import { AlertTriangle, FolderInput, FolderOpen, RefreshCw, Settings as Settings
 import { UpdatesSection, type UpdatesApi } from "./Updates";
 import { ExpansionSection } from "./EnginePanels";
 import { SettingsGroup, SettingsRow } from "./SettingsParts";
+import { t, useTranslation } from "./translations/useTranslation";
 import "./data.css";
 
 /** A pasted path: surrounding spaces and quotes ("Copy as path" adds quotes) are removed. */
@@ -121,19 +122,20 @@ function Dialog({
 }
 
 function fileLabel(file: string): string {
-  return file.replace(/^match\//, "").replace(/^config\//, "App settings: ");
+  return file.replace(/^match\//, "").replace(/^config\//, t("App settings: "));
 }
 
 function Summary({ report }: { report: CopyReport }) {
   return (
     <>
       <p>
-        Copied {report.copied.length} {report.copied.length === 1 ? "file" : "files"}.
-        {report.already_there.length > 0 && ` ${report.already_there.length} already there and kept as they were.`}
+        {report.copied.length === 1 ? t("Copied 1 file.") : t("Copied {count} files.", { count: report.copied.length })}
+        {report.already_there.length > 0 &&
+          " " + t("{count} already there and kept as they were.", { count: report.already_there.length })}
       </p>
       {report.skipped.length > 0 && (
         <details className="df-details">
-          <summary>{report.skipped.length} not copied</summary>
+          <summary>{t("{count} not copied", { count: report.skipped.length })}</summary>
           <ul>
             {report.skipped.map((s) => (
               <li key={s.file}>
@@ -145,7 +147,7 @@ function Summary({ report }: { report: CopyReport }) {
       )}
       {report.failed.length > 0 && (
         <div className="fm-problem" role="alert">
-          {report.failed.length} could not be copied:
+          {t("{count} could not be copied:", { count: report.failed.length })}
           <ul>
             {report.failed.map((s) => (
               <li key={s.file}>
@@ -184,17 +186,17 @@ export function DataBanners({
         <div className="df-banner df-banner-warn" role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
           <div className="df-banner-body">
-            <strong>xpando cannot reach your data folder.</strong>
+            <strong>{t("xpando cannot reach your data folder.")}</strong>
             <p>{problem}</p>
           </div>
           <div className="df-banner-actions">
             <button type="button" className="btn" onClick={onRetry}>
               <RefreshCw size={16} aria-hidden="true" />
-              Try again
+              {t("Try again")}
             </button>
             <button type="button" className="btn" onClick={onOpenSettings}>
               <SettingsIcon size={16} aria-hidden="true" />
-              Settings
+              {t("Settings")}
             </button>
           </div>
         </div>
@@ -204,12 +206,14 @@ export function DataBanners({
           <AlertTriangle size={18} aria-hidden="true" />
           <div className="df-banner-body">
             <strong>
-              {conflicts.length === 1 ? "1 file looks" : `${conflicts.length} files look`} like a copy made by your sync
-              service.
+              {conflicts.length === 1
+                ? t("1 file looks like a copy made by your sync service.")
+                : t("{count} files look like a copy made by your sync service.", { count: conflicts.length })}
             </strong>
             <p>
-              xpando loads these like any other file, so a phrase can expand twice or an older version can win. Open the
-              data folder, keep the version you want and delete the other.
+              {t(
+                "xpando loads these like any other file, so a phrase can expand twice or an older version can win. Open the data folder, keep the version you want and delete the other.",
+              )}
             </p>
             <ul>
               {conflicts.map((c) => (
@@ -218,15 +222,15 @@ export function DataBanners({
                   {c.original && (
                     <>
                       {" "}
-                      (copy of <code>{c.original}</code>
-                      {c.original_exists ? "" : ", which is not here"})
+                      ({t("copy of")} <code>{c.original}</code>
+                      {c.original_exists ? "" : t(", which is not here")})
                     </>
                   )}
                 </li>
               ))}
             </ul>
           </div>
-          <button type="button" className="btn btn-icon" aria-label="Hide this message" onClick={() => setHidden(conflictKey)}>
+          <button type="button" className="btn btn-icon" aria-label={t("Hide this message")} onClick={() => setHidden(conflictKey)}>
             <X size={16} aria-hidden="true" />
           </button>
         </div>
@@ -284,37 +288,40 @@ export function ImportDialog({
   };
 
   return (
-    <Dialog title={report ? "Import finished" : "Bring your espanso phrases to xpando?"} dialog={dialog}>
+    <Dialog title={report ? t("Import finished") : t("Bring your espanso phrases to xpando?")} dialog={dialog}>
       {report ? (
         <>
           <Summary report={report} />
           <div className="fm-buttons">
             <button type="button" className="btn btn-primary" autoFocus onClick={() => dialog.ref.current?.close()}>
-              Done
+              {t("Done")}
             </button>
           </div>
         </>
       ) : (
         <>
           <p>
-            xpando found your espanso setup in <code>{preview.source}</code>. It can copy your phrases and app settings
-            into its own folder. Your espanso files are only read: they are not changed, moved or deleted.
+            {t("xpando found your espanso setup in")} <code>{preview.source}</code>.{" "}
+            {t(
+              "It can copy your phrases and app settings into its own folder. Your espanso files are only read: they are not changed, moved or deleted.",
+            )}
           </p>
           <p className="fm-help">
-            {toCopy} {toCopy === 1 ? "file" : "files"} will be copied.
-            {preview.files.length > toCopy && ` ${preview.files.length - toCopy} already exist in xpando and are kept.`}
+            {toCopy === 1 ? t("1 file will be copied.") : t("{count} files will be copied.", { count: toCopy })}
+            {preview.files.length > toCopy &&
+              " " + t("{count} already exist in xpando and are kept.", { count: preview.files.length - toCopy })}
           </p>
-          <ul className="df-files" aria-label="Files to copy">
+          <ul className="df-files" aria-label={t("Files to copy")}>
             {preview.files.map((f) => (
               <li key={f.file}>
                 <code>{fileLabel(f.file)}</code>
-                {f.exists_in_destination && <span className="df-note"> already in xpando, kept</span>}
+                {f.exists_in_destination && <span className="df-note"> {t("already in xpando, kept")}</span>}
               </li>
             ))}
           </ul>
           {(preview.skipped.length > 0 || preview.unreadable.length > 0) && (
             <details className="df-details">
-              <summary>{preview.skipped.length + preview.unreadable.length} will not be copied</summary>
+              <summary>{t("{count} will not be copied", { count: preview.skipped.length + preview.unreadable.length })}</summary>
               <ul>
                 {[...preview.skipped, ...preview.unreadable].map((s) => (
                   <li key={s.file}>
@@ -332,13 +339,13 @@ export function ImportDialog({
           <div className="fm-buttons">
             <button type="button" className="btn btn-primary" autoFocus disabled={busy} onClick={run}>
               <FolderInput size={16} aria-hidden="true" />
-              Import
+              {t("Import")}
             </button>
             <button type="button" className="btn" disabled={busy} onClick={() => dialog.ref.current?.close()}>
-              Not now
+              {t("Not now")}
             </button>
             <button type="button" className="btn btn-quiet" disabled={busy} onClick={never}>
-              Don't ask again
+              {t("Don't ask again")}
             </button>
           </div>
         </>
@@ -353,7 +360,7 @@ export function ImportDialog({
 
 export function SettingsButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="btn btn-icon" aria-label="Settings" title="Settings" onClick={onClick}>
+    <button type="button" className="btn btn-icon" aria-label={t("Settings")} title={t("Settings")} onClick={onClick}>
       <SettingsIcon size={18} aria-hidden="true" />
     </button>
   );
@@ -379,6 +386,7 @@ export function SettingsDialog({
   onChanged: () => void;
   onOffer: (preview: ImportPreview) => void;
 }) {
+  const { language, setLanguage } = useTranslation();
   const dialog = useDialog(onClose);
   const [step, setStep] = useState<Step>({ kind: "view" });
   const [text, setText] = useState("");
@@ -409,7 +417,7 @@ export function SettingsDialog({
         }
       })
       .catch((e) =>
-        setError(String(e) || "The folder dialog could not be opened. Type the folder path in the box instead."),
+        setError(String(e) || t("The folder dialog could not be opened. Type the folder path in the box instead.")),
       );
   };
 
@@ -434,7 +442,7 @@ export function SettingsDialog({
           dialog.ref.current?.close();
           onOffer(p);
         } else {
-          setNote("No espanso phrases were found on this computer.");
+          setNote(t("No espanso phrases were found on this computer."));
         }
       })
       .catch((e) => setError(String(e)));
@@ -443,17 +451,29 @@ export function SettingsDialog({
   const close = () => dialog.ref.current?.close();
 
   return (
-    <Dialog title="Settings" dialog={dialog}>
+    <Dialog title={t("Settings")} dialog={dialog}>
       {step.kind === "view" && (
         <>
-          <SettingsGroup title="Data folder">
+          <SettingsGroup title={t("Language")}>
+            <SettingsRow title={t("Application language")} help={t("Choose the language used in xpando.")}>
+              <select
+                className="field"
+                aria-label={t("Application language")}
+                value={language}
+                onChange={(event) => setLanguage(event.target.value === "en" ? "en" : "fr")}
+              >
+                <option value="fr">Français</option>
+                <option value="en">English</option>
+              </select>
+            </SettingsRow>
+          </SettingsGroup>
+          <SettingsGroup title={t("Data folder")}>
             <SettingsRow
-              title="Your phrases are saved here"
+              title={t("Your phrases are saved here")}
               help={
                 <>
-                  {info?.is_default ? "Default folder. " : "You chose this folder. "}
-                  Pick a folder in OneDrive, Google Drive or Dropbox to back up your phrases or use them on another
-                  computer.
+                  {info?.is_default ? t("Default folder. ") : t("You chose this folder. ")}
+                  {t("Pick a folder in OneDrive, Google Drive or Dropbox to back up your phrases or use them on another computer.")}
                 </>
               }
               below={
@@ -478,7 +498,7 @@ export function SettingsDialog({
                     apply(null, false);
                   }}
                 >
-                  Use default
+                  {t("Use default")}
                 </button>
               )}
               <button
@@ -491,17 +511,17 @@ export function SettingsDialog({
                   setError(null);
                 }}
               >
-                Change...
+                {t("Change...")}
               </button>
             </SettingsRow>
             <SettingsRow
-              title="Import from espanso"
-              help="Copies phrases from an espanso setup on this computer. Your espanso files are not changed."
+              title={t("Import from espanso")}
+              help={t("Copies phrases from an espanso setup on this computer. Your espanso files are not changed.")}
               below={note ? <p className="st-notice">{note}</p> : undefined}
             >
               <button type="button" className="btn" onClick={findEspanso}>
                 <FolderInput size={16} aria-hidden="true" />
-                Find phrases
+                {t("Find phrases")}
               </button>
             </SettingsRow>
           </SettingsGroup>
@@ -516,7 +536,7 @@ export function SettingsDialog({
           )}
           <div className="st-footer">
             <button type="button" className="btn btn-primary" autoFocus onClick={close}>
-              Close
+              {t("Close")}
             </button>
           </div>
         </>
@@ -524,9 +544,9 @@ export function SettingsDialog({
 
       {step.kind === "choose" && (
         <>
-          <p className="fm-help">Choose the folder where xpando should keep your phrases.</p>
+          <p className="fm-help">{t("Choose the folder where xpando should keep your phrases.")}</p>
           <div className="fm-form">
-            <label htmlFor={inputId}>Folder</label>
+            <label htmlFor={inputId}>{t("Folder")}</label>
             <div className="df-row">
               <input
                 id={inputId}
@@ -535,7 +555,7 @@ export function SettingsDialog({
                 value={text}
                 autoFocus
                 spellCheck={false}
-                placeholder="For example C:\Users\you\OneDrive\xpando"
+                placeholder={t("For example C:\\Users\\you\\OneDrive\\xpando")}
                 onChange={(e) => {
                   setText(e.target.value);
                   setCheck(null);
@@ -547,7 +567,7 @@ export function SettingsDialog({
                 }}
               />
               <button type="button" className="btn" onClick={browse}>
-                <FolderOpen size={16} aria-hidden="true" /> Browse…
+                <FolderOpen size={16} aria-hidden="true" /> {t("Browse…")}
               </button>
             </div>
             {check && !check.ok && (
@@ -558,10 +578,10 @@ export function SettingsDialog({
             {check?.ok && (
               <p className="fm-help">
                 {check.will_create
-                  ? "This folder does not exist yet. xpando will create it."
+                  ? t("This folder does not exist yet. xpando will create it.")
                   : check.has_data
-                    ? "This folder already has phrases in it. xpando will use them; nothing there is overwritten."
-                    : "This folder is ready."}
+                    ? t("This folder already has phrases in it. xpando will use them; nothing there is overwritten.")
+                    : t("This folder is ready.")}
               </p>
             )}
           </div>
@@ -584,10 +604,10 @@ export function SettingsDialog({
                   .catch((e) => setError(String(e)))
               }
             >
-              Next
+              {t("Next")}
             </button>
             <button type="button" className="btn" onClick={() => setStep({ kind: "view" })}>
-              Back
+              {t("Back")}
             </button>
           </div>
         </>
@@ -596,10 +616,10 @@ export function SettingsDialog({
       {step.kind === "ask" && (
         <>
           <p>
-            Copy your existing phrases to <code>{step.check.path}</code>?
+            {t("Copy your existing phrases to")} <code>{step.check.path}</code>?
           </p>
           <p className="fm-help">
-            Copying keeps everything. The old folder stays where it is, and nothing already in the new folder is replaced.
+            {t("Copying keeps everything. The old folder stays where it is, and nothing already in the new folder is replaced.")}
           </p>
           {error && (
             <p className="fm-problem" role="alert">
@@ -608,13 +628,13 @@ export function SettingsDialog({
           )}
           <div className="fm-buttons">
             <button type="button" className="btn btn-primary" autoFocus disabled={busy} onClick={() => apply(step.check.path, true)}>
-              Copy my phrases
+              {t("Copy my phrases")}
             </button>
             <button type="button" className="btn" disabled={busy} onClick={() => apply(step.check.path, false)}>
-              {step.check.has_data ? "Just use this folder" : "Start empty"}
+              {step.check.has_data ? t("Just use this folder") : t("Start empty")}
             </button>
             <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setStep({ kind: "choose" })}>
-              Back
+              {t("Back")}
             </button>
           </div>
         </>
@@ -624,17 +644,17 @@ export function SettingsDialog({
         <>
           {step.result.switched ? (
             <p>
-              xpando now uses <code>{step.result.path}</code>.
+              {t("xpando now uses")} <code>{step.result.path}</code>.
             </p>
           ) : (
             <p className="fm-problem" role="alert">
-              Some files could not be copied, so xpando kept using the old folder.
+              {t("Some files could not be copied, so xpando kept using the old folder.")}
             </p>
           )}
           {step.result.report && <Summary report={step.result.report} />}
           <div className="fm-buttons">
             <button type="button" className="btn btn-primary" autoFocus onClick={close}>
-              Done
+              {t("Done")}
             </button>
           </div>
         </>

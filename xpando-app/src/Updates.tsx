@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ArrowUpCircle, X } from "lucide-react";
 import { SettingsGroup, SettingsRow, SwitchRow } from "./SettingsParts";
+import { t } from "./translations/useTranslation";
 import "./updates.css";
 
 // ---------------------------------------------------------------------------------------
@@ -108,17 +109,21 @@ export function useUpdates(): UpdatesApi {
           if (manual || shown.current !== r.update.version) setLater(false);
           shown.current = r.update.version;
           setAvailable(r.update);
-          if (manual) setMessage(`Version ${r.update.version}${r.update.beta ? " (beta)" : ""} is available.`);
+          if (manual) setMessage(
+              r.update.beta
+                ? t("Version {version} (beta) is available.", { version: r.update.version })
+                : t("Version {version} is available.", { version: r.update.version }),
+            );
         } else if (r.status === "up_to_date") {
           shown.current = null;
           setAvailable(null);
-          if (manual) setMessage("You have the newest version.");
+          if (manual) setMessage(t("You have the newest version."));
         } else if (r.status === "dev_build" && manual) {
-          setMessage("This is a development build, which does not check for updates.");
+          setMessage(t("This is a development build, which does not check for updates."));
         }
       } catch (e) {
         // Silent unless the user asked.
-        if (manual) setMessage(`Could not check for updates. ${describe(e)}`);
+        if (manual) setMessage(t("Could not check for updates. {detail}", { detail: describe(e) }));
       } finally {
         busy.current = false;
         if (manual) setChecking(false);
@@ -218,28 +223,34 @@ function InstallStatus({ u }: { u: UpdatesApi }) {
   if (install.phase === "installed") {
     return (
       <p role="status">
-        Version {version} was downloaded, checked and installed. Close xpando and start it again to use it.
+        {t("Version {version} was downloaded, checked and installed. Close xpando and start it again to use it.", {
+          version,
+        })}
       </p>
     );
   }
   if (install.phase === "opened_page") {
     return (
       <p role="status">
-        This copy of xpando cannot update itself. The page for version {version} was opened in your browser; download
-        and install it from there.
+        {t(
+          "This copy of xpando cannot update itself. The page for version {version} was opened in your browser; download and install it from there.",
+          { version },
+        )}
       </p>
     );
   }
   if (install.phase === "launched" || install.phase === "starting") {
-    return <p role="status">The installer is starting. xpando will close so the update can finish.</p>;
+    return <p role="status">{t("The installer is starting. xpando will close so the update can finish.")}</p>;
   }
   const pct = install.phase === "downloading" ? percent(install.done, install.total) : null;
   return (
     <div role="status">
       <p>
         {install.phase === "downloading"
-          ? `Downloading version ${version}${pct === null ? "..." : `... ${pct}%`}`
-          : "Checking the update's signature..."}
+          ? pct === null
+            ? t("Downloading version {version}...", { version })
+            : t("Downloading version {version}... {percent}%", { version, percent: pct })
+          : t("Checking the update's signature...")}
       </p>
       {install.phase === "downloading" && <progress className="up-progress" max={100} value={pct ?? undefined} />}
     </div>
@@ -253,17 +264,17 @@ export function UpdateBanner({ u }: { u: UpdatesApi }) {
   if (!available || (u.later && !installing)) return null;
   const can = u.state?.can_install ?? false;
   return (
-    <div className="df-banner up-banner" role="region" aria-label="Update available">
+    <div className="df-banner up-banner" role="region" aria-label={t("Update available")}>
       <ArrowUpCircle size={18} aria-hidden="true" />
       <div className="df-banner-body">
         {!installing && (
           <>
             <strong>
-              Version {available.version} is available
-              {available.beta && <span className="up-tag">Beta</span>}
+              {t("Version {version} is available", { version: available.version })}
+              {available.beta && <span className="up-tag">{t("Beta")}</span>}
             </strong>
             {available.beta && (
-              <p>This is an early version. It may have problems that finished versions do not.</p>
+              <p>{t("This is an early version. It may have problems that finished versions do not.")}</p>
             )}
           </>
         )}
@@ -272,18 +283,18 @@ export function UpdateBanner({ u }: { u: UpdatesApi }) {
       {!installing && (
         <div className="df-banner-actions">
           <button type="button" className="btn btn-primary" onClick={() => void u.startInstall()}>
-            {can ? "Update now" : "Download"}
+            {can ? t("Update now") : t("Download")}
           </button>
           <button type="button" className="btn" onClick={u.postpone}>
-            Later
+            {t("Later")}
           </button>
           <button type="button" className="btn btn-quiet" onClick={() => void u.skip()}>
-            Skip this version
+            {t("Skip this version")}
           </button>
         </div>
       )}
       {(install.phase === "error" || install.phase === "installed" || install.phase === "opened_page") && (
-        <button type="button" className="btn btn-icon" aria-label="Close this message" onClick={u.closeInstall}>
+        <button type="button" className="btn btn-icon" aria-label={t("Close this message")} onClick={u.closeInstall}>
           <X size={16} aria-hidden="true" />
         </button>
       )}
@@ -296,10 +307,10 @@ export function UpdatesSection({ u }: { u: UpdatesApi }) {
   const s = u.state;
   const installing = u.install.phase !== "idle" && u.install.phase !== "error";
   return (
-    <SettingsGroup title="Updates">
+    <SettingsGroup title={t("Updates")}>
       <SettingsRow
-        title={`Version ${s?.current ?? "..."}`}
-        help={s?.dev_build ? "Development build" : undefined}
+        title={t("Version {version}", { version: s?.current ?? "..." })}
+        help={s?.dev_build ? t("Development build") : undefined}
         below={
           <>
             {u.message && (
@@ -314,22 +325,22 @@ export function UpdatesSection({ u }: { u: UpdatesApi }) {
       >
         {u.available && u.install.phase === "idle" && (
           <button type="button" className="btn btn-primary" onClick={() => void u.startInstall()}>
-            {s?.can_install ? "Update now" : "Download"}
+            {s?.can_install ? t("Update now") : t("Download")}
           </button>
         )}
         <button type="button" className="btn" disabled={u.checking || installing} onClick={() => void u.check(true)}>
-          {u.checking ? "Checking..." : "Check for updates"}
+          {u.checking ? t("Checking...") : t("Check for updates")}
         </button>
       </SettingsRow>
       <SwitchRow
-        title="Check automatically every day"
+        title={t("Check automatically every day")}
         checked={s?.auto_check ?? true}
         disabled={!s}
         onChange={(on) => void u.setPrefs(on, s?.beta ?? false)}
       />
       <SwitchRow
-        title="Get beta versions"
-        help="Early versions that may have problems."
+        title={t("Get beta versions")}
+        help={t("Early versions that may have problems.")}
         checked={s?.beta ?? false}
         disabled={!s}
         onChange={(on) => void u.setPrefs(s?.auto_check ?? true, on)}
