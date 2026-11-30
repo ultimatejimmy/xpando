@@ -16,7 +16,7 @@ inner='
 set -u
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq >/dev/null || exit 10
-apt-get install -y -qq --no-install-recommends /pkg.deb >/dev/null || exit 11
+apt-get install -y --no-install-recommends /pkg.deb > /tmp/apt.log 2>&1 || { tail -40 /tmp/apt.log; exit 11; }
 status=0
 for bin in /usr/bin/xpando-engine /usr/bin/xpando-app; do
   if ldd "$bin" | grep "not found"; then
@@ -24,7 +24,7 @@ for bin in /usr/bin/xpando-engine /usr/bin/xpando-app; do
     status=12
   fi
 done
-ldd /usr/bin/xpando-engine | grep -q /usr/lib/xpando/libwx_ || { echo "engine does not use the bundled wxWidgets"; status=13; }
+ldd /usr/bin/xpando-engine | grep -q "lib/xpando/libwx_" || { echo "engine does not use the bundled wxWidgets"; status=13; }
 /usr/bin/xpando-engine --version || status=14
 exit $status
 '
