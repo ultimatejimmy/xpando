@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Installs the .deb on clean Debian and Ubuntu systems (Docker) and checks that the engine and the
+# app find every library and that the engine starts. Prints which systems failed; exits 1 if any.
+# Needs Docker and network access. Usage: check-deb.sh <path to .deb> [image ...]
+set -uo pipefail
+
+deb="$(readlink -f "${1:?usage: check-deb.sh <deb> [image ...]}")"
+shift
+images=("$@")
+if [ "${#images[@]}" -eq 0 ]; then
+  images=(ubuntu:22.04 ubuntu:24.04 debian:12)
+fi
+
+# Runs inside the container. No recommended packages, so only the declared dependencies count.
+inner='
+set -u
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq >/dev/null || exit 10
+apt-get install -y --no-install-recommends /pkg.deb > /tmp/apt.log 2>&1 || { tail -40 /tmp/apt.log; exit 11; }
+status=0
+for bin in /usr/bin/xpando-engine /usr/bin/xpando-app; do
+  if ldd "$bin" | grep "not found"; then
+    echo "$bin has missing libraries (above)"
+    status=12
+  fi
+done
+ldd /usr/bin/xpando-engine | grep -q "lib/xpando/libwx_" || { echo "engine does not use the bundled wxWidgets"; status=13; }
+/usr/bin/xpando-engine --version || status=14
+exit $status
+'
+
+failed=()
+for image in "${images[@]}"; do
+  echo "=== $image"
+  docker run --rm -v "$deb":/pkg.deb:ro "$image" bash -c "$inner"
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    echo "OK $image"
+  else
+    echo "FAILED $image (exit $rc)"
+    failed+=("$image")
+  fi
+done
+
+if [ "${#failed[@]}" -gt 0 ]; then
+  echo "The .deb does not work on: ${failed[*]}" >&2
+  exit 1
+fi
+echo "The .deb installs and starts on: ${images[*]}"
