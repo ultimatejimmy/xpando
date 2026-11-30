@@ -6,7 +6,8 @@
 #  * wxWidgets 3.0 (libwx_*): the engine links it dynamically, but Ubuntu 24.04, Debian 12 and
 #    newer only package wxWidgets 3.2, whose libraries have other names, so a dependency on a
 #    package cannot be satisfied there.
-#  * libtiff: wxWidgets 3.0 needs libtiff.so.5; those distributions have libtiff.so.6.
+#  * libtiff and libjpeg: wxWidgets 3.0 needs libtiff.so.5 and libjpeg.so.8; Ubuntu 24.04 has
+#    libtiff.so.6, and Debian has libjpeg.so.62 instead of libjpeg.so.8.
 #
 # Everything else the engine and wxWidgets need is declared as a package dependency in
 # tauri.release.conf.json. scripts/check-deb.sh proves on clean systems that nothing is missing.
@@ -35,13 +36,13 @@ for lib in "${wx[@]}"; do
   copy "$lib"
 done
 
-tiff=0
+extra=0
 while IFS= read -r lib; do
   copy "$lib"
-  tiff=$((tiff + 1))
-done < <(for lib in "${wx[@]}"; do ldd "$lib" | awk '/libtiff\.so/ && $3 ~ /^\// { print $3 }'; done | sort -u)
-if [ "$tiff" -eq 0 ]; then
-  echo "note: the wxWidgets libraries do not link libtiff here; nothing to add for it"
+  extra=$((extra + 1))
+done < <(for lib in "${wx[@]}"; do ldd "$lib" | awk '/lib(tiff|jpeg)\.so/ && $3 ~ /^\// { print $3 }'; done | sort -u)
+if [ "$extra" -eq 0 ]; then
+  echo "note: the wxWidgets libraries do not link libtiff or libjpeg here; nothing to add for them"
 fi
 
 echo "staged in $out:"

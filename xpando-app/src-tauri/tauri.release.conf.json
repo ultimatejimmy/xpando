@@ -24,7 +24,6 @@
           "libglib2.0-0",
           "libnotify4",
           "libpng16-16",
-          "libjpeg-turbo8",
           "libexpat1",
           "zlib1g",
           "libwebp7",

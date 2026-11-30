@@ -56,7 +56,7 @@ engine; Linux: the Wayland variant needs the `wayland` feature.
 The engine links wxWidgets 3.0 dynamically (built on Ubuntu 22.04), but Ubuntu 24.04, Debian 12 and
 newer only package 3.2, whose libraries have other names, so the .deb cannot just depend on a
 package. Instead the .deb carries the libraries: `scripts/stage-linux-libs.sh` copies the
-`libwx_*` libraries (and `libtiff.so.5`, which they need and newer distributions no longer have)
+`libwx_*` libraries (and `libtiff.so.5` and `libjpeg.so.8`, which they need and not every distribution has)
 into `xpando-app/src-tauri/linux-libs`, `tauri.release.conf.json` installs that folder as
 `/usr/lib/xpando`, and `scripts/build-engine.sh` links the engine with the rpath
 `$ORIGIN/../lib/xpando` (as DT_RPATH, so the libraries' own dependencies are found there too).
