@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, MoveRight, Undo2, X } from "lucide-react";
 import { AppPicker } from "./AppPicker";
+import { t } from "./translations/useTranslation";
 import { CONFLICT_PREFIX, ChangeList, Dialog, Problem, errorText, useDialog, type Change, type FolderInfo } from "./FolderManager";
 import { allAppsFolders, rememberOrigin, returnFolder, worksIn, worksInLabel, type Origins } from "./worksInLogic";
 
@@ -116,7 +117,7 @@ export function WorksIn({
       disabled={!info || !!blocked}
       title={blocked}
     >
-      Modifier
+      {t("Change")}
     </button>
   );
   const dialog = open && info && (
@@ -139,36 +140,38 @@ export function WorksIn({
           <span className="wi-box-text">{label}</span>
           {change}
         </div>
-        {blocked && <p className="wi-note">Enregistrez ou annulez vos modifications pour pouvoir changer ce réglage.</p>}
+        {blocked && <p className="wi-note">{t("Save or cancel your changes to change this.")}</p>}
         {dialog}
       </div>
     );
   }
   return (
     <div className="wi">
-      <h3 className="detail-meta">S’applique à</h3>
+      <h3 className="detail-meta">{t("Works in")}</h3>
       <p className="wi-line">
         {label}
         {change}
       </p>
       {current.kind === "custom" && (
         <p className="wi-note">
-          Le dossier « {folder.name} » est limité par un réglage manuel (par exemple, le titre d’une fenêtre). Modifier
-          ce réglage déplacera la phrase vers un autre dossier.
+          {t(
+            "Its folder “{name}” is limited in a way set up by hand (for example by a window title). Changing this moves the phrase to another folder.",
+            { name: folder.name },
+          )}
         </p>
       )}
       {current.kind === "nowhere" && (
-        <p className="wi-note">Aucun paramètre ne charge le dossier « {folder.name} » ; cette phrase ne se développe donc pas.</p>
+        <p className="wi-note">{t("No setting loads the folder “{name}”, so this phrase does not expand.", { name: folder.name })}</p>
       )}
       {current.kind === "except" && (
-        <p className="wi-note">Le dossier « {folder.name} » s’applique partout, sauf dans certaines applications.</p>
+        <p className="wi-note">{t("The folder “{name}” works everywhere except in some apps.", { name: folder.name })}</p>
       )}
       {advanced && info && (
         <p className="wi-note">
-          Enregistré dans le dossier <code>match/{folder.file}</code>
+          {t("Stored in the folder")} <code>match/{folder.file}</code>
           {info.configs.length > 0 && (
             <>
-              ; chargé par {info.configs.map((c, i) => <span key={c}>{i > 0 && ", "}<code>config/{c}</code></span>)}
+              {t("; loaded by")} {info.configs.map((c, i) => <span key={c}>{i > 0 && ", "}<code>config/{c}</code></span>)}
             </>
           )}
           .
@@ -276,16 +279,16 @@ function WorksInDialog({
   const problem = error ?? previewError;
 
   return (
-    <Dialog title={`Où la phrase « ${phrase.name} » doit-elle s’appliquer ?`} labelId={`${uid}-title`} dialog={dialog}>
+    <Dialog title={t("Where should “{name}” work?", { name: phrase.name })} labelId={`${uid}-title`} dialog={dialog}>
       <fieldset className="fm-radios">
-        <legend className="fm-legend">S’applique à</legend>
+        <legend className="fm-legend">{t("Works in")}</legend>
         <label className="fm-radio">
           <input type="radio" name={`${uid}-mode`} checked={mode === "all"} onChange={() => setMode("all")} />
-          Toutes les applications
+          {t("All apps")}
         </label>
         <label className="fm-radio">
           <input type="radio" name={`${uid}-mode`} checked={mode === "apps"} onChange={() => setMode("apps")} />
-          Uniquement ces applications
+          {t("Only these apps")}
         </label>
       </fieldset>
 
@@ -301,10 +304,10 @@ function WorksInDialog({
       )}
 
       {mode === "all" && current.kind === "all" && (
-        <p className="fm-help">Cette phrase s’applique déjà à toutes les applications.</p>
+        <p className="fm-help">{t("This phrase already works in all apps.")}</p>
       )}
       <div className="wi-result" aria-live="polite">
-        {place && !preview && !problem && <p className="fm-help">Vérification…</p>}
+        {place && !preview && !problem && <p className="fm-help">{t("Checking…")}</p>}
         {preview && !preview.unchanged && !blockedText && <p>{preview.notice}</p>}
         {preview?.unchanged && <p className="fm-help">{preview.notice}</p>}
         {preview && preview.warnings.length > 0 && (
@@ -327,7 +330,7 @@ function WorksInDialog({
         )}
         {advanced && preview && preview.changes.length > 0 && !blockedText && (
           <>
-            <p className="fm-help">Fichiers qui seront modifiés (une sauvegarde sera créée la première fois) :</p>
+            <p className="fm-help">{t("Files that will change (a backup copy is kept the first time):")}</p>
             <ChangeList changes={preview.changes} />
           </>
         )}
@@ -349,10 +352,10 @@ function WorksInDialog({
       <div className="fm-buttons">
         <button type="button" className="btn btn-primary" onClick={() => void move()} disabled={!canMove}>
           <MoveRight size={16} aria-hidden="true" />
-          {busy ? "Enregistrement…" : "Enregistrer"}
+          {busy ? t("Saving…") : t("Save")}
         </button>
         <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-          Annuler
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>
@@ -378,13 +381,13 @@ export function MovedNotice({
   return (
     <div className="wi-toast" role="status">
       <span>
-        Le champ d’application de « {phraseName} » a été modifié.
+        {t("Changed where “{name}” works.", { name: phraseName })}
       </span>
       <button type="button" className="btn" onClick={onUndo} disabled={busy}>
         <Undo2 size={16} aria-hidden="true" />
-        {busy ? "Annulation…" : "Annuler"}
+        {busy ? t("Undoing…") : t("Undo")}
       </button>
-      <button type="button" className="btn" onClick={onClose} aria-label="Fermer ce message">
+      <button type="button" className="btn" onClick={onClose} aria-label={t("Dismiss this message")}>
         <X size={16} aria-hidden="true" />
       </button>
       {error && <Problem message={error} />}
@@ -410,13 +413,13 @@ export function NewPhraseWorksIn({
   advanced: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const label = value ? worksInLabel({ kind: "apps", exes: value.exes }) : "Toutes les applications";
+  const label = value ? worksInLabel({ kind: "apps", exes: value.exes }) : t("All apps");
   return (
     <div className="wi wi-compact">
       <div className="wi-box">
         <span className="wi-box-text">{label}</span>
         <button type="button" className="wi-change" onClick={() => setOpen(true)}>
-          Modifier
+          {t("Change")}
         </button>
       </div>
       {open && (
@@ -444,16 +447,16 @@ function NewPlaceDialog({
   const [names, setNames] = useState<string[]>(value?.names ?? []);
   const canUse = mode === "all" || exes.length > 0;
   return (
-    <Dialog title="Où cette phrase doit-elle s’appliquer ?" labelId={`${uid}-title`} dialog={dialog}>
+    <Dialog title={t("Where should this phrase work?")} labelId={`${uid}-title`} dialog={dialog}>
       <fieldset className="fm-radios">
-        <legend className="fm-legend">S’applique à</legend>
+        <legend className="fm-legend">{t("Works in")}</legend>
         <label className="fm-radio">
           <input type="radio" name={`${uid}-mode`} checked={mode === "all"} onChange={() => setMode("all")} />
-          Toutes les applications
+          {t("All apps")}
         </label>
         <label className="fm-radio">
           <input type="radio" name={`${uid}-mode`} checked={mode === "apps"} onChange={() => setMode("apps")} />
-          Uniquement ces applications
+          {t("Only these apps")}
         </label>
       </fieldset>
       {mode === "apps" && (
@@ -476,10 +479,10 @@ function NewPlaceDialog({
             dialog.close();
           }}
         >
-          Appliquer
+          {t("Use this")}
         </button>
         <button type="button" className="btn" onClick={dialog.close}>
-          Annuler
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>

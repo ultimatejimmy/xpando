@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ChartColumnBig, X } from "lucide-react";
 import { Dialog, useDialog } from "./FolderManager";
 import { SettingsGroup, SettingsRow, SwitchRow } from "./SettingsParts";
-import { t } from "./translations/useTranslation";
+import { locale, t, useTranslation } from "./translations/useTranslation";
 import "./stats.css";
 
 type Range = "today" | "week" | "month" | "all";
@@ -33,37 +33,42 @@ interface Summary {
   settings: StatsSettings;
 }
 
-const RANGES: { id: Range; label: string; previous: string | null }[] = [
-  { id: "today", label: "Aujourd’hui", previous: null },
-  { id: "week", label: "7 jours", previous: "les 7 jours précédents" },
-  { id: "month", label: "30 jours", previous: "les 30 jours précédents" },
-  { id: "all", label: "Depuis toujours", previous: null },
+// A function, so the labels follow the language chosen in Settings.
+const ranges = (): { id: Range; label: string; previous: string | null }[] => [
+  { id: "today", label: t("Today"), previous: null },
+  { id: "week", label: t("7 days"), previous: t("the 7 days before") },
+  { id: "month", label: t("30 days"), previous: t("the 30 days before") },
+  { id: "all", label: t("All time"), previous: null },
 ];
 
 const WORKDAY_SECONDS = 8 * 3600;
 
-/** "7 h 04 min", "12 min", "40 s". */
+/** "7 h 04 min", "12 min", "40 sec". */
 export function formatDuration(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
-  if (s < 60) return `${s} s`;
+  if (s < 60) return t("{n} sec", { n: s });
   const totalMin = Math.round(s / 60);
-  if (totalMin < 60) return `${totalMin} min`;
+  if (totalMin < 60) return t("{n} min", { n: totalMin });
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
-  return `${h} h ${String(m).padStart(2, "0")} min`;
+  return t("{h} h {m} min", { h, m: String(m).padStart(2, "0") });
 }
 
-const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-const count = new Intl.NumberFormat("fr-FR");
+// Built per call so they follow the language chosen in Settings.
+const money = {
+  format: (n: number) =>
+    new Intl.NumberFormat(locale(), { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n),
+};
+const count = { format: (n: number) => new Intl.NumberFormat(locale()).format(n) };
 
 function dayLabel(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("fr-FR", { weekday: "short", month: "short", day: "numeric" });
+  return new Date(y, m - 1, d).toLocaleDateString(locale(), { weekday: "short", month: "short", day: "numeric" });
 }
 
 export function StatsButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="btn btn-icon" aria-label="Vos économies" title="Vos économies" onClick={onClick}>
+    <button type="button" className="btn btn-icon" aria-label={t("Your savings")} title={t("Your savings")} onClick={onClick}>
       <ChartColumnBig size={18} aria-hidden="true" />
     </button>
   );
@@ -74,6 +79,7 @@ export function StatsButton({ onClick }: { onClick: () => void }) {
  * `names` maps a trigger to the phrase's name, for the top list.
  */
 export function StatsDialog({ onClose, names }: { onClose: () => void; names: Record<string, string> }) {
+  useTranslation();
   const dialog = useDialog(onClose);
   const titleId = useId();
   const [range, setRange] = useState<Range>("month");
@@ -117,7 +123,8 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
       .catch((e) => setError(String(e)));
   };
 
-  const rangeInfo = RANGES.find((r) => r.id === range)!;
+  const rangeList = ranges();
+  const rangeInfo = rangeList.find((r) => r.id === range)!;
   const prev = data?.previous_seconds_saved ?? 0;
   const change =
     data && rangeInfo.previous && prev > 0 ? Math.round(((data.seconds_saved - prev) / prev) * 100) : null;
@@ -125,11 +132,11 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
   const maxTop = Math.max(1, ...(data?.top.map((t) => t.seconds_saved) ?? [1]));
 
   return (
-    <Dialog title="Vos économies" labelId={titleId} dialog={dialog}>
+    <Dialog title={t("Your savings")} labelId={titleId} dialog={dialog}>
       <div className="stats">
         <div className="stats-bar">
-          <div className="stats-seg" role="radiogroup" aria-label="Période">
-            {RANGES.map((r) => (
+          <div className="stats-seg" role="radiogroup" aria-label={t("Period")}>
+            {rangeList.map((r) => (
               <button
                 key={r.id}
                 type="button"
@@ -152,9 +159,9 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
 
         {data && !data.enabled && (
           <p className="stats-note">
-            Les statistiques sont en pause : les nouveaux développements ne sont pas comptabilisés.{" "}
+            {t("Statistics are paused, so new expansions are not counted.")}{" "}
             <button type="button" className="stats-link" onClick={() => setEnabled(true)}>
-              Activer
+              {t("Turn on")}
             </button>
           </p>
         )}
@@ -162,24 +169,27 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
         <div className="stats-grid">
         <div className="stats-main">
         <section className="stats-hero" aria-live="polite">
-          <p className="stats-hero-k">Temps économisé avec xpando</p>
+          <p className="stats-hero-k">{t("xpando saved you")}</p>
           <p className="stats-hero-v">{data ? formatDuration(data.seconds_saved) : "..."}</p>
           {data && (
             <p className="stats-hero-s">
               {data.money_saved !== null ? (
                 <>
-                  environ {money.format(data.money_saved)} de temps économisé
+                  {t("about {amount} of your time", { amount: money.format(data.money_saved) })}
                   {data.seconds_saved >= 0.1 * WORKDAY_SECONDS &&
-                    `, soit environ ${(data.seconds_saved / WORKDAY_SECONDS).toFixed(1)} jours de travail`}
+                    t(", roughly {days} workdays", { days: (data.seconds_saved / WORKDAY_SECONDS).toFixed(1) })}
                 </>
               ) : (
-                <>Ajoutez votre rémunération ci-dessous pour estimer sa valeur.</>
+                <>{t("Add your pay below to see what that is worth.")}</>
               )}
               {change !== null && (
                 <>
                   {" "}
-                  · {change >= 0 ? "+" : ""}
-                  {change} % par rapport à {rangeInfo.previous}
+                  ·{" "}
+                  {t("{change}% vs {previous}", {
+                    change: (change >= 0 ? "+" : "") + change,
+                    previous: rangeInfo.previous ?? "",
+                  })}
                 </>
               )}
             </p>
@@ -188,33 +198,33 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
 
         <div className="stats-tiles">
           <div className="stats-tile">
-            <p className="k">Développements</p>
+            <p className="k">{t("Expansions")}</p>
             <p className="v">{count.format(data?.expansions ?? 0)}</p>
           </div>
           <div className="stats-tile">
-            <p className="k">Caractères</p>
+            <p className="k">{t("Characters")}</p>
             <p className="v">{count.format(data?.chars ?? 0)}</p>
           </div>
           <div className="stats-tile">
-            <p className="k">Vitesse de frappe</p>
-            <p className="v">{Math.round(data?.wpm ?? 0)} mots/min</p>
+            <p className="k">{t("Typing speed")}</p>
+            <p className="v">{t("{n} WPM", { n: Math.round(data?.wpm ?? 0) })}</p>
             <p className="s">
               {data?.settings.speed_mode === "manual"
-                ? "définie par vous"
+                ? t("set by you")
                 : data?.wpm_measured
-                  ? "mesurée"
-                  : "estimée, en cours d’apprentissage"}
+                  ? t("measured")
+                  : t("estimated, still learning")}
             </p>
           </div>
           <div className="stats-tile">
-            <p className="k">Meilleur jour</p>
+            <p className="k">{t("Best day")}</p>
             <p className="v">{count.format(data?.best_day ?? 0)}</p>
           </div>
         </div>
 
         {testing && data ? (
           <section>
-            <h3 className="stats-h">Test de vitesse de frappe</h3>
+            <h3 className="stats-h">{t("Typing test")}</h3>
             <TypingTest
               onUse={(wpm) => {
                 saveSettings({ ...data.settings, speed_mode: "manual", manual_wpm: wpm });
@@ -226,13 +236,14 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
         ) : (
           <>
         <section>
-          <h3 className="stats-h">Développements par jour</h3>
+          <h3 className="stats-h">{t("Expansions per day")}</h3>
           <div
             className="stats-bars"
             role="img"
-            aria-label={`Développements par jour au cours des ${data?.days.length ?? 14} derniers jours. ${
-              data?.days.map((d) => `${dayLabel(d.date)}: ${d.count}`).join(", ") ?? ""
-            }`}
+            aria-label={t("Expansions per day over the last {n} days. {list}", {
+              n: data?.days.length ?? 14,
+              list: data?.days.map((d) => `${dayLabel(d.date)}: ${d.count}`).join(", ") ?? "",
+            })}
           >
             {data?.days.map((d) => (
               <div key={d.date} className="stats-col" title={`${dayLabel(d.date)}: ${d.count}`}>
@@ -243,10 +254,10 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
         </section>
 
         <section>
-          <h3 className="stats-h">Phrases les plus efficaces (temps économisé)</h3>
+          <h3 className="stats-h">{t("Top phrases by time saved")}</h3>
           {data && data.top.length === 0 ? (
             <p className="stats-empty">
-              Aucun développement pour cette période. Saisissez un déclencheur pour voir vos économies ici.
+              {t("No expansions yet in this period. Type a trigger and your savings show up here.")}
             </p>
           ) : (
             <ol className="stats-top">
@@ -292,7 +303,7 @@ export function StatsDialog({ onClose, names }: { onClose: () => void; names: Re
 
         <div className="st-footer">
           <button type="button" className="btn btn-primary" onClick={dialog.close}>
-            Terminé
+            {t("Done")}
           </button>
         </div>
       </div>
@@ -368,9 +379,9 @@ function SavingsSettings({
   const s = data.settings;
   const set = (patch: Partial<StatsSettings>) => onSave({ ...s, ...patch });
   return (
-    <SettingsGroup title="Paramètres des économies">
-      <SettingsRow title="Type de rémunération" help="Permet de convertir le temps économisé en argent.">
-        <div className="stats-seg" role="radiogroup" aria-label="Type de rémunération">
+    <SettingsGroup title={t("Savings settings")}>
+      <SettingsRow title={t("Pay type")} help={t("Used to turn the time you save into money.")}>
+        <div className="stats-seg" role="radiogroup" aria-label={t("Pay type")}>
           {(["hourly", "salaried"] as const).map((p) => (
             <button
               key={p}
@@ -380,54 +391,59 @@ function SavingsSettings({
               className={s.pay_type === p ? "on" : ""}
               onClick={() => set({ pay_type: p })}
             >
-              {p === "hourly" ? "À l’heure" : "Salarié"}
+              {p === "hourly" ? t("Hourly") : t("Salaried")}
             </button>
           ))}
         </div>
       </SettingsRow>
       {s.pay_type === "hourly" ? (
-        <SettingsRow title="Taux horaire">
-          <NumberField label="Taux horaire" prefix="$" suffix="par heure" value={s.hourly_rate} onCommit={(n) => set({ hourly_rate: n })} />
+        <SettingsRow title={t("Hourly rate")}>
+          <NumberField label={t("Hourly rate")} prefix="$" suffix={t("per hour")} value={s.hourly_rate} onCommit={(n) => set({ hourly_rate: n })} />
         </SettingsRow>
       ) : (
         <SettingsRow
-          title="Salaire annuel"
+          title={t("Yearly pay")}
           help={
             data.hourly_rate !== null
-              ? `Soit ${money.format(data.hourly_rate)} par heure (${s.hours_per_week} heures par semaine, 52 semaines).`
-              : "Saisissez votre salaire annuel et le nombre d’heures travaillées par semaine."
+              ? t("Works out to {rate} per hour ({hours} hours a week, 52 weeks).", {
+                  rate: money.format(data.hourly_rate),
+                  hours: s.hours_per_week,
+                })
+              : t("Enter your yearly pay and the hours you work each week.")
           }
           below={
             <div className="stats-below">
-              <NumberField label="Salaire annuel" prefix="$" suffix="par an" width={104} value={s.annual_salary} onCommit={(n) => set({ annual_salary: n })} />
-              <NumberField label="Heures par semaine" suffix="h par semaine" width={56} value={s.hours_per_week} onCommit={(n) => set({ hours_per_week: n })} />
+              <NumberField label={t("Yearly pay")} prefix="$" suffix={t("a year")} width={104} value={s.annual_salary} onCommit={(n) => set({ annual_salary: n })} />
+              <NumberField label={t("Hours per week")} suffix={t("hours a week")} width={56} value={s.hours_per_week} onCommit={(n) => set({ hours_per_week: n })} />
             </div>
           }
         />
       )}
       <SettingsRow
-        title="Vitesse de frappe"
+        title={t("Typing speed")}
         help={
           <>
             {s.speed_mode === "auto"
               ? data.wpm_measured
-                ? `Mesurée pendant la saisie : ${Math.round(data.wpm)} mots/min. Seuls la durée et le nombre de caractères sont conservés, jamais le texte saisi.`
-                : "Mesurée pendant la saisie, sans rien configurer. En attendant d’avoir assez de données, la vitesse supposée est de 40 mots/min."
-              : "La vitesse que vous avez indiquée."}{" "}
+                ? t("Measured as you type: {wpm} WPM. Only timing and character counts are kept, never what you type.", {
+                    wpm: Math.round(data.wpm),
+                  })
+                : t("Measured as you type, nothing to set up. Until it has seen enough, 40 WPM is assumed.")
+              : t("The speed you entered.")}{" "}
             <button type="button" className="stats-link" onClick={onToggleTest}>
-              {testing ? "Fermer le test" : "Vous préférez la vérifier ? Faites un test de 30 s."}
+              {testing ? t("Close the test") : t("Prefer to check it? Try a 30 s test.")}
             </button>
           </>
         }
         below={
           s.speed_mode === "manual" ? (
             <div className="stats-below">
-              <NumberField label="Mots par minute" suffix="mots/min" width={56} value={s.manual_wpm} onCommit={(n) => set({ manual_wpm: Math.max(1, n) })} />
+              <NumberField label={t("Words per minute")} suffix={t("WPM")} width={56} value={s.manual_wpm} onCommit={(n) => set({ manual_wpm: Math.max(1, n) })} />
             </div>
           ) : undefined
         }
       >
-        <div className="stats-seg" role="radiogroup" aria-label="Vitesse de frappe">
+        <div className="stats-seg" role="radiogroup" aria-label={t("Typing speed")}>
           {(["auto", "manual"] as const).map((m) => (
             <button
               key={m}
@@ -437,30 +453,33 @@ function SavingsSettings({
               className={s.speed_mode === m ? "on" : ""}
               onClick={() => set({ speed_mode: m })}
             >
-              {m === "auto" ? "Automatique" : "Manuelle"}
+              {m === "auto" ? t("Auto") : t("Manual")}
             </button>
           ))}
         </div>
       </SettingsRow>
       <SwitchRow
-        title="Compter mes développements"
-        help="Désactivez cette option pour arrêter le comptage. Les statistiques restent sur cet ordinateur et ne contiennent aucun texte de phrase."
+        title={t("Count my expansions")}
+        help={t("Turn off to stop recording. Counts stay on this computer and hold no phrase text.")}
         checked={data.enabled}
         onChange={onEnabled}
       />
-      <SettingsRow title="Réinitialiser les statistiques" help="Supprime l’historique des développements. Votre rémunération et votre vitesse de frappe sont conservées.">
+      <SettingsRow
+        title={t("Reset statistics")}
+        help={t("Deletes the expansion history. Your pay and typing speed stay.")}
+      >
         {confirmReset ? (
           <>
             <button type="button" className="btn btn-danger stats-small" onClick={onReset}>
-              Supprimer l’historique
+              {t("Delete history")}
             </button>
             <button type="button" className="btn btn-quiet stats-small" onClick={onCancelReset}>
-              Conserver
+              {t("Keep it")}
             </button>
           </>
         ) : (
           <button type="button" className="btn stats-small" onClick={onAskReset}>
-            Réinitialiser
+            {t("Reset")}
           </button>
         )}
       </SettingsRow>
@@ -468,14 +487,15 @@ function SavingsSettings({
   );
 }
 
-// Arthur Conan Doyle, "A Scandal in Bohemia" (1891), public domain.
-const SAMPLE =
-  "Pour Sherlock Holmes, elle est toujours la femme. Je l’ai rarement entendu la désigner autrement. À ses yeux, elle éclipse et domine toutes les autres femmes. Ce n’est pas qu’il éprouve pour Irène Adler un sentiment proche de l’amour. Toutes les émotions, et celle-ci en particulier, répugnent à son esprit froid, précis et admirablement équilibré.";
-const SOURCE = "Arthur Conan Doyle, Un scandale en Bohême";
 const TEST_SECONDS = 30;
 
 /** A 30 second typing test; the clock starts at the first key. */
 function TypingTest({ onUse, onClose }: { onUse: (wpm: number) => void; onClose: () => void }) {
+  // Arthur Conan Doyle, "A Scandal in Bohemia" (1891), public domain.
+  const SAMPLE = t(
+    "To Sherlock Holmes she is always the woman. I have seldom heard him mention her under any other name. In his eyes she eclipses and predominates the whole of her sex. It was not that he felt any emotion akin to love for Irene Adler. All emotions, and that one particularly, were abhorrent to his cold, precise but admirably balanced mind.",
+  );
+  const SOURCE = t("Arthur Conan Doyle, A Scandal in Bohemia");
   const [typed, setTyped] = useState("");
   const [left, setLeft] = useState<number | null>(null);
   const [result, setResult] = useState<number | null>(null);
@@ -539,27 +559,27 @@ function TypingTest({ onUse, onClose }: { onUse: (wpm: number) => void; onClose:
         className="field"
         ref={area}
         rows={2}
-        aria-label="Saisissez le texte ci-dessus"
-        placeholder="Commencez à saisir le texte ci-dessus. Les 30 secondes commencent à la première touche."
+        aria-label={t("Type the passage above")}
+        placeholder={t("Start typing the passage above. The 30 seconds begin at your first key.")}
         value={typed}
         disabled={result !== null}
         onChange={(e) => onChange(e.target.value)}
       />
       <div className="stats-test-foot">
         {result === null ? (
-          <span className="stats-test-time">{left === null ? "30 s" : `${left} s`}</span>
+          <span className="stats-test-time">{t("{n} s", { n: left === null ? TEST_SECONDS : left })}</span>
         ) : (
           <>
-            <strong>{result} mots/min</strong>
+            <strong>{t("{n} WPM", { n: result })}</strong>
             <button type="button" className="btn btn-primary" onClick={() => onUse(result)}>
-              Utiliser cette vitesse
+              {t("Use this speed")}
             </button>
             <button type="button" className="btn" onClick={again}>
-              {t("data.try_again")}
+              {t("Try again")}
             </button>
           </>
         )}
-        <button type="button" className="btn btn-quiet" onClick={onClose} aria-label="Fermer le test">
+        <button type="button" className="btn btn-quiet" onClick={onClose} aria-label={t("Close the test")}>
           <X size={16} aria-hidden="true" />
         </button>
       </div>

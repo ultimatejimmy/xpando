@@ -62,6 +62,7 @@ import {
 } from "./richExtensions";
 import { findPlaceholders, listWords, normalizeImageUrl, normalizeLinkUrl } from "./richtextUtil";
 import type { RichHandle } from "./richtextUtil";
+import { t, useTranslation } from "./translations/useTranslation";
 import "./richtext.css";
 
 /** A line of feedback under the editor: what a paste could not keep, or why a paste failed. */
@@ -125,25 +126,29 @@ type Panel = "link" | "image" | "color" | "highlight" | "table" | null;
 
 const FONT_SIZES = ["8", "9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "36", "48", "72"];
 const FONT_FAMILIES = ["Arial", "Calibri", "Cambria", "Courier New", "Georgia", "Tahoma", "Times New Roman", "Trebuchet MS", "Verdana"];
-const LINE_SPACINGS: [string, string][] = [
-  ["", "Interligne"],
-  ["1", "Simple"],
-  ["1.15", "1.15"],
-  ["1.5", "1.5"],
-  ["2", "Double"],
-];
-const SWATCHES: [string, string][] = [
-  ["#000000", "Noir"],
-  ["#7f7f7f", "Gris"],
-  ["#c00000", "Rouge foncé"],
-  ["#ff0000", "Rouge"],
-  ["#ff9900", "Orange"],
-  ["#ffff00", "Jaune"],
-  ["#00b050", "Vert"],
-  ["#00b0f0", "Bleu clair"],
-  ["#0070c0", "Bleu"],
-  ["#7030a0", "Violet"],
-];
+function lineSpacings(): [string, string][] {
+  return [
+    ["", t("Line spacing")],
+    ["1", t("Single")],
+    ["1.15", "1.15"],
+    ["1.5", "1.5"],
+    ["2", t("Double")],
+  ];
+}
+function swatches(): [string, string][] {
+  return [
+    ["#000000", t("Black")],
+    ["#7f7f7f", t("Grey")],
+    ["#c00000", t("Dark red")],
+    ["#ff0000", t("Red")],
+    ["#ff9900", t("Orange")],
+    ["#ffff00", t("Yellow")],
+    ["#00b050", t("Green")],
+    ["#00b0f0", t("Light blue")],
+    ["#0070c0", t("Blue")],
+    ["#7030a0", t("Purple")],
+  ];
+}
 
 interface ToolbarButtonProps {
   label: string;
@@ -254,14 +259,14 @@ function Toolbar({ editor, onNotice }: { editor: Editor; onNotice: (n: Notice | 
       <div
         className="rt-toolbar"
         role="toolbar"
-        aria-label="Mise en forme du texte"
+        aria-label={t("Text formatting")}
         ref={barRef}
         onKeyDown={onKeyDown}
         onFocus={(e) => syncTabStops(e.target as HTMLElement)}
       >
         <select
           className="rt-select"
-          aria-label="Style du texte"
+          aria-label={t("Text style")}
           value={s.block}
           onChange={(e) => {
             const v = e.target.value;
@@ -269,32 +274,32 @@ function Toolbar({ editor, onNotice }: { editor: Editor; onNotice: (n: Notice | 
             else run().setHeading({ level: Number(v) as 1 | 2 | 3 }).run();
           }}
         >
-          <option value="p">Paragraphe</option>
-          <option value="1">Titre 1</option>
-          <option value="2">Titre 2</option>
-          <option value="3">Titre 3</option>
+          <option value="p">{t("Paragraph")}</option>
+          <option value="1">{t("Heading 1")}</option>
+          <option value="2">{t("Heading 2")}</option>
+          <option value="3">{t("Heading 3")}</option>
         </select>
         <Separator />
         <ToolbarButton
-          label="Gras"
+          label={t("Bold")}
           icon={<Bold size={16} aria-hidden="true" />}
           pressed={s.bold}
           onClick={() => run().toggleBold().run()}
         />
         <ToolbarButton
-          label="Italique"
+          label={t("Italic")}
           icon={<Italic size={16} aria-hidden="true" />}
           pressed={s.italic}
           onClick={() => run().toggleItalic().run()}
         />
         <ToolbarButton
-          label="Souligné"
+          label={t("Underline")}
           icon={<UnderlineIcon size={16} aria-hidden="true" />}
           pressed={s.underline}
           onClick={() => run().toggleUnderline().run()}
         />
         <ToolbarButton
-          label="Barré"
+          label={t("Strikethrough")}
           icon={<Strikethrough size={16} aria-hidden="true" />}
           pressed={s.strike}
           onClick={() => run().toggleStrike().run()}
@@ -302,13 +307,13 @@ function Toolbar({ editor, onNotice }: { editor: Editor; onNotice: (n: Notice | 
         {advanced && (
           <>
             <ToolbarButton
-              label="Indice"
+              label={t("Subscript")}
               icon={<SubscriptIcon size={16} aria-hidden="true" />}
               pressed={s.sub}
               onClick={() => run().toggleMark("subscript").run()}
             />
             <ToolbarButton
-              label="Exposant"
+              label={t("Superscript")}
               icon={<SuperscriptIcon size={16} aria-hidden="true" />}
               pressed={s.sup}
               onClick={() => run().toggleMark("superscript").run()}
@@ -317,13 +322,13 @@ function Toolbar({ editor, onNotice }: { editor: Editor; onNotice: (n: Notice | 
         )}
         <Separator />
         <ToolbarButton
-          label="Couleur du texte"
+          label={t("Text colour")}
           icon={<Baseline size={16} aria-hidden="true" style={{ color: s.color ?? undefined }} />}
           pressed={panel === "color"}
           onClick={() => setPanel(panel === "color" ? null : "color")}
         />
         <ToolbarButton
-          label="Surlignage"
+          label={t("Highlight")}
           icon={<Highlighter size={16} aria-hidden="true" style={{ color: s.background ?? undefined }} />}
           pressed={panel === "highlight"}
           onClick={() => setPanel(panel === "highlight" ? null : "highlight")}
@@ -332,14 +337,14 @@ function Toolbar({ editor, onNotice }: { editor: Editor; onNotice: (n: Notice | 
           <>
             <select
               className="rt-select"
-              aria-label="Police"
+              aria-label={t("Font")}
               value={FONT_FAMILIES.includes(s.fontFamily) ? s.fontFamily : ""}
               onChange={(e) => {
                 const v = e.target.value;
                 setTextFormat(editor, { fontFamily: v ? cssFamily(v) : null });
               }}
             >
-              <option value="">Police</option>
+              <option value="">{t("Font")}</option>
               {FONT_FAMILIES.map((f) => (
                 <option key={f} value={f}>
                   {f}
@@ -348,14 +353,14 @@ function Toolbar({ editor, onNotice }: { editor: Editor; onNotice: (n: Notice | 
             </select>
             <select
               className="rt-select"
-              aria-label="Taille de la police"
+              aria-label={t("Font size")}
               value={FONT_SIZES.includes(s.fontSize) ? s.fontSize : ""}
               onChange={(e) => {
                 const v = e.target.value;
                 setTextFormat(editor, { fontSize: v ? cssFontSize(`${v}pt`) : null });
               }}
             >
-              <option value="">Taille</option>
+              <option value="">{t("Size")}</option>
               {FONT_SIZES.map((f) => (
                 <option key={f} value={f}>
                   {f}
@@ -366,25 +371,25 @@ function Toolbar({ editor, onNotice }: { editor: Editor; onNotice: (n: Notice | 
         )}
         <Separator />
         <ToolbarButton
-          label="Aligner à gauche"
+          label={t("Align left")}
           icon={<AlignLeft size={16} aria-hidden="true" />}
           pressed={s.align === "left"}
           onClick={() => patchBlockStyle(editor, { align: null })}
         />
         <ToolbarButton
-          label="Centrer"
+          label={t("Centre")}
           icon={<AlignCenter size={16} aria-hidden="true" />}
           pressed={s.align === "center"}
           onClick={() => patchBlockStyle(editor, { align: "center" })}
         />
         <ToolbarButton
-          label="Aligner à droite"
+          label={t("Align right")}
           icon={<AlignRight size={16} aria-hidden="true" />}
           pressed={s.align === "right"}
           onClick={() => patchBlockStyle(editor, { align: "right" })}
         />
         <ToolbarButton
-          label="Justifier"
+          label={t("Justify")}
           icon={<AlignJustify size={16} aria-hidden="true" />}
           pressed={s.align === "justify"}
           onClick={() => patchBlockStyle(editor, { align: "justify" })}
@@ -392,22 +397,22 @@ function Toolbar({ editor, onNotice }: { editor: Editor; onNotice: (n: Notice | 
         {advanced && (
           <>
             <ToolbarButton
-              label="Réduire le retrait"
+              label={t("Decrease indent")}
               icon={<IndentDecrease size={16} aria-hidden="true" />}
               onClick={() => indentBy(editor, -1)}
             />
             <ToolbarButton
-              label="Augmenter le retrait"
+              label={t("Increase indent")}
               icon={<IndentIncrease size={16} aria-hidden="true" />}
               onClick={() => indentBy(editor, 1)}
             />
             <select
               className="rt-select"
-              aria-label="Interligne"
-              value={LINE_SPACINGS.some(([v]) => v === s.lineHeight) ? s.lineHeight : ""}
+              aria-label={t("Line spacing")}
+              value={lineSpacings().some(([v]) => v === s.lineHeight) ? s.lineHeight : ""}
               onChange={(e) => patchBlockStyle(editor, { lineHeight: e.target.value || null })}
             >
-              {LINE_SPACINGS.map(([v, name]) => (
+              {lineSpacings().map(([v, name]) => (
                 <option key={v} value={v}>
                   {name}
                 </option>
@@ -417,13 +422,13 @@ function Toolbar({ editor, onNotice }: { editor: Editor; onNotice: (n: Notice | 
         )}
         <Separator />
         <ToolbarButton
-          label="Lien"
+          label={t("Link")}
           icon={<LinkIcon size={16} aria-hidden="true" />}
           pressed={s.link || panel === "link"}
           onClick={() => setPanel(panel === "link" ? null : "link")}
         />
         <ToolbarButton
-          label="Supprimer le lien"
+          label={t("Remove link")}
           icon={<Unlink size={16} aria-hidden="true" />}
           disabled={!s.link}
           onClick={() => run().extendMarkRange("link").unsetLink().run()}
@@ -436,43 +441,43 @@ function Toolbar({ editor, onNotice }: { editor: Editor; onNotice: (n: Notice | 
         />
         <Separator />
         <ToolbarButton
-          label="Liste à puces"
+          label={t("Bulleted list")}
           icon={<List size={16} aria-hidden="true" />}
           pressed={s.bullet}
           onClick={() => run().toggleBulletList().run()}
         />
         <ToolbarButton
-          label="Liste numérotée"
+          label={t("Numbered list")}
           icon={<ListOrdered size={16} aria-hidden="true" />}
           pressed={s.ordered}
           onClick={() => run().toggleOrderedList().run()}
         />
         <ToolbarButton
-          label="Citation"
+          label={t("Quote")}
           icon={<Quote size={16} aria-hidden="true" />}
           pressed={s.quote}
           onClick={() => run().toggleBlockquote().run()}
         />
         <ToolbarButton
-          label="Ligne horizontale"
+          label={t("Horizontal line")}
           icon={<Minus size={16} aria-hidden="true" />}
           onClick={() => run().setHorizontalRule().run()}
         />
         <Separator />
         <ToolbarButton
-          label="Annuler"
+          label={t("Undo")}
           icon={<Undo2 size={16} aria-hidden="true" />}
           disabled={!s.canUndo}
           onClick={() => run().undo().run()}
         />
         <ToolbarButton
-          label="Rétablir"
+          label={t("Redo")}
           icon={<Redo2 size={16} aria-hidden="true" />}
           disabled={!s.canRedo}
           onClick={() => run().redo().run()}
         />
         <ToolbarButton
-          label="Effacer la mise en forme"
+          label={t("Clear formatting")}
           icon={<RemoveFormatting size={16} aria-hidden="true" />}
           onClick={() => {
             run().unsetAllMarks().clearNodes().run();
@@ -481,7 +486,7 @@ function Toolbar({ editor, onNotice }: { editor: Editor; onNotice: (n: Notice | 
         />
         {advanced && (
           <ToolbarButton
-            label="Tableau"
+            label={t("Table")}
             icon={<TableIcon size={16} aria-hidden="true" />}
             pressed={panel === "table" || s.inTable}
             onClick={() => setPanel(panel === "table" ? null : "table")}
@@ -491,11 +496,11 @@ function Toolbar({ editor, onNotice }: { editor: Editor; onNotice: (n: Notice | 
         <button
           type="button"
           className="rt-btn rt-btn-text"
-          title="Coller le contenu copié en conservant sa mise en forme (ou appuyez sur Ctrl+V)"
+          title={t("Paste what you copied, keeping its formatting (or press Ctrl+V)")}
           onClick={() => void pasteFromClipboard()}
         >
           <ClipboardPaste size={16} aria-hidden="true" />
-          <span>Coller depuis le presse-papiers</span>
+          <span>{t("Paste from clipboard")}</span>
         </button>
       </div>
       {(panel === "link" || panel === "image") && (
@@ -523,7 +528,7 @@ function ColorPanel({ kind, editor, onClose }: { kind: "color" | "highlight"; ed
     <div
       className="rt-panel"
       role="group"
-      aria-label={isText ? "Couleur du texte" : "Couleur de surlignage"}
+      aria-label={isText ? t("Text colour") : t("Highlight colour")}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
@@ -533,7 +538,7 @@ function ColorPanel({ kind, editor, onClose }: { kind: "color" | "highlight"; ed
         }
       }}
     >
-      {SWATCHES.map(([value, name], i) => (
+      {swatches().map(([value, name], i) => (
         <button
           key={value}
           ref={i === 0 ? first : undefined}
@@ -546,9 +551,9 @@ function ColorPanel({ kind, editor, onClose }: { kind: "color" | "highlight"; ed
         />
       ))}
       <button type="button" className="btn" onClick={() => choose(null)}>
-        {isText ? "Automatique" : "Aucun surlignage"}
+        {isText ? t("Automatic") : t("No highlight")}
       </button>
-      <label htmlFor={`${uid}-other`}>Autre couleur</label>
+      <label htmlFor={`${uid}-other`}>{t("Other colour")}</label>
       <input
         id={`${uid}-other`}
         type="color"
@@ -570,7 +575,7 @@ function TablePanel({ editor, onClose }: { editor: Editor; onClose: () => void }
     <div
       className="rt-panel"
       role="group"
-      aria-label="Tableau"
+      aria-label={t("Table")}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
@@ -589,32 +594,32 @@ function TablePanel({ editor, onClose }: { editor: Editor; onClose: () => void }
           onClose();
         }}
       >
-        Insérer un tableau (3 × 3)
+        {t("Insert table (3 by 3)")}
       </button>
       <button type="button" className="btn" disabled={!inTable} onClick={act(addRowAfter)}>
-        Ajouter une ligne
+        {t("Add row")}
       </button>
       <button type="button" className="btn" disabled={!inTable} onClick={act(addColumnAfter)}>
-        Ajouter une colonne
+        {t("Add column")}
       </button>
       <button type="button" className="btn" disabled={!inTable} onClick={act(deleteRow)}>
-        Supprimer la ligne
+        {t("Delete row")}
       </button>
       <button type="button" className="btn" disabled={!inTable} onClick={act(deleteColumn)}>
-        Supprimer la colonne
+        {t("Delete column")}
       </button>
       <button type="button" className="btn" disabled={!inTable} onClick={act(mergeCells)}>
-        Fusionner les cellules
+        {t("Merge cells")}
       </button>
       <button type="button" className="btn" disabled={!inTable} onClick={act(splitCell)}>
-        Scinder la cellule
+        {t("Split cell")}
       </button>
       <button type="button" className="btn btn-danger" disabled={!inTable} onClick={act(deleteTable)}>
-        Supprimer le tableau
+        {t("Delete table")}
       </button>
       <p className="rt-hint">
         <Info size={16} aria-hidden="true" />
-        Sélectionnez plusieurs cellules en les faisant glisser, puis choisissez « Fusionner les cellules ».
+        {t("Select several cells by dragging, then choose Merge cells.")}
       </p>
     </div>
   );
@@ -669,8 +674,8 @@ function AddressPanel({ kind, editor, onClose }: { kind: "link" | "image"; edito
   }
 
   return (
-    <div className="rt-panel" role="group" aria-label={isLink ? "Adresse du lien" : "Adresse de l’image"} onKeyDown={onKeyDown}>
-      <label htmlFor={`${uid}-url`}>{isLink ? "Adresse du lien" : "Adresse de l’image (https)"}</label>
+    <div className="rt-panel" role="group" aria-label={isLink ? t("Link address") : t("Image address")} onKeyDown={onKeyDown}>
+      <label htmlFor={`${uid}-url`}>{isLink ? t("Link address") : t("Image address (https)")}</label>
       <input
         id={`${uid}-url`}
         ref={input}
@@ -688,7 +693,7 @@ function AddressPanel({ kind, editor, onClose }: { kind: "link" | "image"; edito
       />
       {!isLink && (
         <>
-          <label htmlFor={`${uid}-alt`}>Description pour les lecteurs d’écran</label>
+          <label htmlFor={`${uid}-alt`}>{t("Description for screen readers")}</label>
           <input
             id={`${uid}-alt`}
             className="field"
@@ -699,10 +704,10 @@ function AddressPanel({ kind, editor, onClose }: { kind: "link" | "image"; edito
         </>
       )}
       <button type="button" className="btn btn-primary" onClick={apply}>
-        {isLink ? "Appliquer" : "Insérer"}
+        {isLink ? t("Apply") : t("Insert")}
       </button>
       <button type="button" className="btn" onClick={onClose}>
-        Annuler
+        {t("Cancel")}
       </button>
       {error && (
         <p className="rt-error" id={`${uid}-err`} role="alert">
@@ -713,7 +718,7 @@ function AddressPanel({ kind, editor, onClose }: { kind: "link" | "image"; edito
       {!isLink && (
         <p className="rt-hint">
           <Info size={16} aria-hidden="true" />
-          Les images sont liées et non enregistrées dans la phrase ; elles doivent donc rester accessibles en ligne.
+          {t("Pictures are linked, not stored in the phrase, so they need to stay online.")}
         </p>
       )}
     </div>
@@ -737,6 +742,7 @@ interface RichTextEditorProps {
 
 /** The WYSIWYG editor: toolbar plus editable content. */
 export function RichTextEditor({ initialHtml, onChange, labelledBy, handleRef }: RichTextEditorProps) {
+  useTranslation(); // re-render when the language changes
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -758,7 +764,7 @@ export function RichTextEditor({ initialHtml, onChange, labelledBy, handleRef }:
         class: "rt-content",
         role: "textbox",
         "aria-multiline": "true",
-        ...(labelledBy ? { "aria-labelledby": labelledBy } : { "aria-label": "Texte" }),
+        ...(labelledBy ? { "aria-labelledby": labelledBy } : { "aria-label": t("Text") }),
       },
     },
     onUpdate: ({ editor: e }) => onChangeRef.current(getBodyHtml(e)),
@@ -828,6 +834,7 @@ export function RichBodyEditor({
   labelledBy?: string;
   handleRef?: Ref<RichHandle>;
 }) {
+  useTranslation(); // re-render when the language changes
   // The editor owns the content once it is running, so only the body it started with is checked.
   const [initial] = useState(html);
   const { result: start, failed } = useSanitized(initial);
@@ -836,19 +843,20 @@ export function RichBodyEditor({
     return (
       <p className="rt-error" role="alert">
         <AlertTriangle size={16} aria-hidden="true" />
-        L’éditeur de texte enrichi n’a pas pu démarrer, car le texte n’a pas pu être vérifié.
+        {t("The rich text editor could not start because the text could not be checked.")}
       </p>
     );
   }
-  if (!start) return <p className="rt-hint">Chargement de l’éditeur…</p>;
+  if (!start) return <p className="rt-hint">{t("Loading the editor…")}</p>;
   return (
     <>
       <RichTextEditor initialHtml={start.html} onChange={onChange} labelledBy={labelledBy} handleRef={handleRef} />
       {start.dropped.length > 0 && (
         <p className="rt-hint" role="status">
           <Info size={16} aria-hidden="true" />
-          Cette phrase contient une mise en forme qu’xpando ne peut pas conserver ({listWords(start.dropped)}).
-          Elle sera supprimée si vous modifiez et enregistrez la phrase.
+          {t("This phrase has formatting xpando can't keep ({words}). It is removed if you edit and save the phrase.", {
+            words: listWords(start.dropped),
+          })}
         </p>
       )}
     </>
@@ -857,12 +865,13 @@ export function RichBodyEditor({
 
 /** Read-only rendering of an `html:` body through a non-editable editor. */
 export function RichTextView({ html }: { html: string }) {
+  useTranslation(); // re-render when the language changes
   const { result, failed } = useSanitized(html);
   const editor = useEditor({
     extensions: extensions(),
     content: "",
     editable: false,
-    editorProps: { attributes: { class: "rt-content rt-readonly", role: "document", "aria-label": "Texte enrichi" } },
+    editorProps: { attributes: { class: "rt-content rt-readonly", role: "document", "aria-label": t("Rich text") } },
   });
   useEffect(() => {
     if (editor && result) editor.commands.setContent(result.html, { emitUpdate: false });

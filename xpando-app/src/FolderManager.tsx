@@ -73,14 +73,14 @@ function joinNames(apps: AppScope[]): string {
   return names.length <= 2 ? names.join(", ") : `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
 }
 
-/** Résumé en langage clair du périmètre d’un dossier. */
+/** Short plain-language scope: "All apps", "Word only", "All apps except Word", "Not used". */
 export function scopeLabel(info: FolderInfo | undefined): string {
   if (!info) return "";
   const { kind, apps } = info.scope;
-  if (kind === "all") return "Toutes les applications";
-  if (kind === "only") return `Uniquement ${joinNames(apps)}`;
-  if (kind === "except") return `Toutes les applications sauf ${joinNames(apps)}`;
-  return "Inutilisé";
+  if (kind === "all") return t("All apps");
+  if (kind === "only") return t("{apps} only", { apps: joinNames(apps) });
+  if (kind === "except") return t("All apps except {apps}", { apps: joinNames(apps) });
+  return t("Not used");
 }
 
 /** Loads scope information for every folder again whenever `version` changes. */
@@ -111,7 +111,7 @@ export function ScopeLabel({ info, showAll = false }: { info: FolderInfo | undef
   return (
     <span
       className={warn ? "fm-scope fm-scope-warn" : "fm-scope"}
-      title={warn ? "Aucun fichier de configuration ne charge ce dossier ; ses phrases ne se développent donc jamais." : undefined}
+      title={warn ? t("No config file loads this folder, so its phrases never expand.") : undefined}
     >
       {scopeLabel(info)}
     </span>
@@ -172,11 +172,11 @@ export function ChangeList({ changes }: { changes: Change[] }) {
     <ul className="fm-changes">
       {changes.map((c, i) => (
         <li key={`${c.file}-${i}`}>
-          <code>{c.file}</code> <span className="fm-action">{ACTION_TEXT[c.action]}</span>
+          <code>{c.file}</code> <span className="fm-action">{actionText(c.action)}</span>
           {c.backup && (
             <>
               {" "}
-              Sauvegarde : <code>{c.backup}</code>
+              {t("Backup:")} <code>{c.backup}</code>
             </>
           )}
         </li>
@@ -185,12 +185,18 @@ export function ChangeList({ changes }: { changes: Change[] }) {
   );
 }
 
-const ACTION_TEXT: Record<Change["action"], string> = {
-  create: "sera créé.",
-  edit: "sera modifié.",
-  rename: "sera renommé.",
-  delete: "sera supprimé.",
-};
+function actionText(action: Change["action"]): string {
+  switch (action) {
+    case "create":
+      return t("will be created.");
+    case "edit":
+      return t("will be edited.");
+    case "rename":
+      return t("will be renamed.");
+    case "delete":
+      return t("will be deleted.");
+  }
+}
 
 export function Problem({ message, onReload }: { message: string; onReload?: () => void }) {
   return (
@@ -200,7 +206,7 @@ export function Problem({ message, onReload }: { message: string; onReload?: () 
         <>
           {" "}
           <button type="button" className="btn" onClick={onReload}>
-            Recharger
+            {t("Reload")}
           </button>
         </>
       )}
@@ -239,7 +245,7 @@ export function NewFolderButton({ onDone }: { onDone: (file: string | null) => v
     <>
       <button type="button" className="btn fm-new" onClick={() => setOpen(true)}>
         <FolderPlus size={16} aria-hidden="true" />
-        {t("folder.new")}
+        {t("New folder")}
       </button>
       {open && <NewFolderDialog onClose={() => setOpen(false)} onDone={onDone} />}
     </>
@@ -269,9 +275,9 @@ function NewFolderDialog({ onClose, onDone }: { onClose: () => void; onDone: (fi
   }
 
   return (
-    <Dialog title={t("folder.new")} labelId={titleId} dialog={dialog}>
+    <Dialog title={t("New folder")} labelId={titleId} dialog={dialog}>
       <form onSubmit={submit} className="fm-form">
-        <label htmlFor={fieldId}>{t("folder.name")}</label>
+        <label htmlFor={fieldId}>{t("Folder name")}</label>
         <input
           id={fieldId}
           className="field"
@@ -282,16 +288,16 @@ function NewFolderDialog({ onClose, onDone }: { onClose: () => void; onDone: (fi
           aria-describedby={`${fieldId}-help`}
         />
         <p id={`${fieldId}-help`} className="fm-help">
-          {t("folder.name_help")}
+          {t("Letters, digits, spaces, “,”, “-” and “_”. It applies to all apps until you limit it under Folder options.")}
         </p>
         {error && <Problem message={error} />}
         <div className="fm-buttons">
           <button type="submit" className="btn btn-primary" disabled={busy || !name.trim()}>
             <Plus size={16} aria-hidden="true" />
-            {t("folder.create")}
+            {t("Create folder")}
           </button>
           <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-            {t("folder.cancel")}
+            {t("Cancel")}
           </button>
         </div>
       </form>
@@ -323,11 +329,11 @@ export function FolderToolbar({
   return (
     <div className="fm-bar">
       <FolderMenu
-        label={`Dossier « ${folder.name} »`}
+        label={t("Folder “{name}”", { name: folder.name })}
         items={[
-          { id: "apps", text: "Applications…", icon: <AppWindow size={16} aria-hidden="true" />, disabled: !info || !!scopeNote },
-          { id: "rename", text: "Renommer", icon: <Pencil size={16} aria-hidden="true" />, disabled: !info || !!lockNote },
-          { id: "delete", text: "Supprimer", icon: <Trash2 size={16} aria-hidden="true" />, disabled: !info || !!lockNote },
+          { id: "apps", text: t("Apps…"), icon: <AppWindow size={16} aria-hidden="true" />, disabled: !info || !!scopeNote },
+          { id: "rename", text: t("Rename"), icon: <Pencil size={16} aria-hidden="true" />, disabled: !info || !!lockNote },
+          { id: "delete", text: t("Delete"), icon: <Trash2 size={16} aria-hidden="true" />, disabled: !info || !!lockNote },
         ]}
         onPick={(id) => setWhich(id)}
       />
@@ -351,13 +357,15 @@ export function FolderExtras({ info, advanced }: { info: FolderInfo | undefined;
         <p className="fm-bar-scope">
           <AppWindow size={16} aria-hidden="true" />
           <span>
-            S’applique à : <strong>{info ? scopeLabel(info) : "…"}</strong>
+            {t("Applies to:")} <strong>{info ? scopeLabel(info) : "…"}</strong>
           </span>
         </p>
       )}
       {(lockNote || scopeNote) && (
         <p className="fm-note">
-          {lockNote ? `Ce dossier ne peut pas être renommé ou supprimé ici. ${lockNote}` : `Les applications de ce dossier ne peuvent pas être modifiées ici. ${scopeNote}`}
+          {lockNote
+            ? t("This folder cannot be renamed or deleted here. {note}", { note: lockNote })
+            : t("Its apps cannot be changed here. {note}", { note: scopeNote ?? "" })}
         </p>
       )}
     </div>
@@ -416,8 +424,8 @@ function FolderMenu({
         type="button"
         ref={button}
         className="btn btn-icon"
-        aria-label="Options du dossier"
-        title="Options du dossier"
+        aria-label={t("Folder options")}
+        title={t("Folder options")}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={`${uid}-menu`}
@@ -497,9 +505,9 @@ function RenameDialog({
 
   const problem = error ?? preview.error;
   return (
-    <Dialog title={`Renommer « ${folder.name} »`} labelId={titleId} dialog={dialog}>
+    <Dialog title={t("Rename “{name}”", { name: folder.name })} labelId={titleId} dialog={dialog}>
       <form onSubmit={submit} className="fm-form">
-        <label htmlFor={fieldId}>Nouveau nom</label>
+        <label htmlFor={fieldId}>{t("New name")}</label>
         <input
           id={fieldId}
           className="field"
@@ -509,11 +517,11 @@ function RenameDialog({
           onChange={(e) => setName(e.target.value)}
         />
         <p className="fm-help">
-          Les phrases et les applications auxquelles ce dossier s’applique resteront inchangées.
+          {t("Phrases and the apps this folder applies to stay as they are.")}
         </p>
         {advanced && preview.changes && (
           <>
-            <p className="fm-help">Fichiers qui seront modifiés :</p>
+            <p className="fm-help">{t("Files that will change:")}</p>
             <ChangeList changes={preview.changes} />
           </>
         )}
@@ -536,10 +544,10 @@ function RenameDialog({
             className="btn btn-primary"
             disabled={busy || unchanged || !name.trim() || !!preview.error}
           >
-            Renommer
+            {t("Rename")}
           </button>
           <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-            Annuler
+            {t("Cancel")}
           </button>
         </div>
       </form>
@@ -583,22 +591,26 @@ function DeleteDialog({
 
   const problem = error ?? preview.error;
   return (
-    <Dialog title={`Supprimer le dossier « ${folder.name} » ?`} labelId={titleId} dialog={dialog}>
+    <Dialog title={t("Delete folder “{name}”?", { name: folder.name })} labelId={titleId} dialog={dialog}>
       <p>
-        Cette action supprime le dossier et ses {folder.phrases} {folder.phrases === 1 ? "phrase" : "phrases"} d’espanso.
-        Une copie de sauvegarde sera conservée pour permettre sa restauration.
+        {folder.phrases === 1
+          ? t("This removes the folder and its 1 phrase from espanso. A backup copy is kept, so it can be restored.")
+          : t("This removes the folder and its {count} phrases from espanso. A backup copy is kept, so it can be restored.", {
+              count: folder.phrases,
+            })}
       </p>
       {advanced && (
         <>
-          <p className="fm-help">Ces fichiers seront modifiés :</p>
-          {preview.changes ? <ChangeList changes={preview.changes} /> : !problem && <p className="fm-help">Vérification…</p>}
+          <p className="fm-help">{t("These files will change:")}</p>
+          {preview.changes ? <ChangeList changes={preview.changes} /> : !problem && <p className="fm-help">{t("Checking…")}</p>}
           <p className="fm-help">
-            Chaque fichier supprimé est d’abord copié dans la sauvegarde indiquée ci-dessus. Vous pourrez restaurer le
-            dossier en recopiant cette sauvegarde. Rien d’autre ne sera modifié dans votre configuration espanso.
+            {t(
+              "Every file that is deleted is first copied to the backup named above, so the folder can be restored by copying the backup back. Nothing else in your espanso configuration changes.",
+            )}
           </p>
         </>
       )}
-      {!advanced && !preview.changes && !problem && <p className="fm-help">Vérification…</p>}
+      {!advanced && !preview.changes && !problem && <p className="fm-help">{t("Checking…")}</p>}
       {problem && (
         <Problem
           message={problem}
@@ -615,10 +627,10 @@ function DeleteDialog({
       <div className="fm-buttons">
         <button type="button" className="btn btn-danger" onClick={remove} disabled={busy || !preview.changes}>
           <Trash2 size={16} aria-hidden="true" />
-          {busy ? "Suppression…" : "Supprimer le dossier"}
+          {busy ? t("Deleting…") : t("Delete folder")}
         </button>
         <button type="button" className="btn" autoFocus onClick={dialog.close} disabled={busy}>
-          Annuler
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>
@@ -689,20 +701,21 @@ function AppsDialog({
 
   const problem = error ?? preview.error;
   return (
-    <Dialog title={`Applications pour « ${folder.name} »`} labelId={titleId} dialog={dialog}>
+    <Dialog title={t("Apps for “{name}”", { name: folder.name })} labelId={titleId} dialog={dialog}>
       <p className="fm-help">
-        Choisissez où les phrases de ce dossier doivent se développer. Dans un dossier lié à une application, elles ne
-        se développent que lorsque l’une de ses applications est au premier plan.
+        {t(
+          "Choose where the phrases in this folder expand. In an app-specific folder they work only while one of its apps is in front.",
+        )}
       </p>
       <fieldset className="fm-radios">
-        <legend className="fm-legend">Où ce dossier doit-il s’appliquer ?</legend>
+        <legend className="fm-legend">{t("Where should this folder work?")}</legend>
         <label className="fm-radio">
           <input type="radio" name={`${listId}-mode`} checked={mode === "all"} onChange={() => setMode("all")} />
-          Toutes les applications
+          {t("All apps")}
         </label>
         <label className="fm-radio">
           <input type="radio" name={`${listId}-mode`} checked={mode === "only"} onChange={() => setMode("only")} />
-          Uniquement ces applications
+          {t("Only these apps")}
         </label>
       </fieldset>
 
@@ -712,7 +725,7 @@ function AppsDialog({
           {customExec && (
             <label className="fm-check">
               <input type="checkbox" checked={dropCustomExec} onChange={(e) => setDropCustomExec(e.target.checked)} />
-              Remplacer le filtre de programme défini manuellement
+              {t("Replace the program filter written by hand")}
               {advanced && (
                 <>
                   {" "}
@@ -722,24 +735,25 @@ function AppsDialog({
             </label>
           )}
 
-          <label htmlFor={`${listId}-title`}>Le titre de la fenêtre contient (facultatif)</label>
+          <label htmlFor={`${listId}-title`}>{t("Window title contains (optional)")}</label>
           <input
             id={`${listId}-title`}
             className="field"
             value={title}
             autoComplete="off"
-            placeholder="par exemple : Boîte de réception"
+            placeholder={t("for example: Inbox")}
             onChange={(e) => setTitle(e.target.value)}
             aria-describedby={`${listId}-title-help`}
           />
           <p id={`${listId}-title-help`} className="fm-help">
-            Uniquement les fenêtres dont le titre contient ce texte, par exemple un site web. Les majuscules ne sont
-            pas prises en compte. Si des programmes sont sélectionnés, le titre et le programme doivent correspondre.
+            {t(
+              "Only windows whose title has this text, such as one website. Capitals do not matter. With programs chosen, both must match.",
+            )}
           </p>
           {customTitle && (
             <label className="fm-check">
               <input type="checkbox" checked={dropCustomTitle} onChange={(e) => setDropCustomTitle(e.target.checked)} />
-              Supprimer le filtre de titre de fenêtre défini manuellement
+              {t("Remove the window-title filter written by hand")}
               {advanced && (
                 <>
                   {" "}
@@ -750,7 +764,7 @@ function AppsDialog({
           )}
           {advanced && apps.length > 0 && (
             <p className="fm-help">
-              Fichier{apps.length > 1 ? "s" : ""} de configuration :{" "}
+              {apps.length > 1 ? t("Config files:") : t("Config file:")}{" "}
               {apps.map((a, i) => (
                 <span key={a.config}>
                   {i > 0 && ", "}
@@ -762,15 +776,15 @@ function AppsDialog({
         </div>
       )}
 
-      {alreadyAll && <p className="fm-help">Ce dossier s’applique déjà à toutes les applications.</p>}
+      {alreadyAll && <p className="fm-help">{t("This folder already applies to all apps.")}</p>}
       {advanced && preview.changes && preview.changes.length > 0 && (
         <>
-          <p className="fm-help">Fichiers qui seront modifiés :</p>
+          <p className="fm-help">{t("Files that will change:")}</p>
           <ChangeList changes={preview.changes} />
         </>
       )}
       {!advanced && preview.changes && preview.changes.length > 0 && (
-        <p className="fm-help">xpando mettra à jour la configuration qui détermine quelles applications utilisent ce dossier.</p>
+        <p className="fm-help">{t("xpando will update the configuration that decides which apps use this folder.")}</p>
       )}
       {problem && (
         <Problem
@@ -792,10 +806,10 @@ function AppsDialog({
           onClick={save}
           disabled={busy || alreadyAll || !!preview.error || !preview.changes || preview.changes.length === 0}
         >
-          Enregistrer
+          {t("Save")}
         </button>
         <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-          Annuler
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>

@@ -3,6 +3,7 @@
 // with `node --test --experimental-strip-types src/worksInLogic.test.ts`.
 
 import { exeKey, knownFor, type Program } from "./knownApps.ts";
+import { t } from "./translations/translate.ts";
 
 /** The parts of the backend's `FolderInfo` this logic reads (the full type is in FolderManager). */
 export interface ScopeApp {
@@ -73,22 +74,22 @@ export function friendlyNames(exes: readonly string[], seen: readonly Program[] 
 
 function joinNames(names: string[]): string {
   if (names.length <= 3) return names.join(", ");
-  return `${names.slice(0, 2).join(", ")} et ${names.length - 2} autres`;
+  return t("{names} and {count} more", { names: names.slice(0, 2).join(", "), count: names.length - 2 });
 }
 
-/** The sentence-sized answer to "S’applique à" : Toutes les applications, Uniquement Word, etc. */
+/** The sentence-sized answer to "Works in": All apps, Only Word, Outlook, and so on. */
 export function worksInLabel(w: WorksIn, seen: readonly Program[] = []): string {
   switch (w.kind) {
     case "all":
-      return "Toutes les applications";
+      return t("All apps");
     case "apps":
-      return `Uniquement ${joinNames(friendlyNames(w.exes, seen))}`;
+      return t("Only {names}", { names: joinNames(friendlyNames(w.exes, seen)) });
     case "custom":
-      return "Certaines applications uniquement (défini dans son dossier)";
+      return t("Only some apps (set on its folder)");
     case "except":
-      return "Toutes les applications sauf certaines (défini dans son dossier)";
+      return t("All apps except some (set on its folder)");
     case "nowhere":
-      return "Aucune (dossier inutilisé)";
+      return t("Nowhere (its folder is not used)");
   }
 }
 

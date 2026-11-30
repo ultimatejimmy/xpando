@@ -25,7 +25,7 @@ import type { BodyMode } from "./RichLazy"; // xpando:richtext
 import { readClipboard } from "./clipboard"; // xpando:richtext
 import { isBlankHtml, listWords } from "./richtextUtil"; // xpando:richtext
 import type { RichHandle } from "./richtextUtil"; // xpando:richtext
-import { t } from "./translations/useTranslation";
+import { t, useTranslation } from "./translations/useTranslation";
 
 /** espanso's per-match options as the backend sends them (`null` = not set in the file). */
 export interface EditorOptions {
@@ -108,7 +108,7 @@ function sameList(a: string[], b: string[]): boolean {
 }
 
 function phraseName(p: EditorPhrase): string {
-  return p.label || p.triggers[0] || "(untitled)";
+  return p.label || p.triggers[0] || t("(untitled)");
 }
 
 /** Whether two reads of a phrase are the same entry content (the line may move). */
@@ -131,48 +131,56 @@ function samePhrase(a: EditorPhrase, b: EditorPhrase): boolean {
 
 type FlagKey = "word" | "left_word" | "right_word" | "propagate_case";
 
-const FLAGS: { key: FlagKey; label: string; help: string; advanced?: boolean }[] = [
-  {
-    key: "word",
-    label: "Développer uniquement si le déclencheur est un mot entier",
-    help: "Le déclencheur ne se développe que s’il est entouré d’un espace ou d’un signe de ponctuation. Il ne se déclenche donc pas au milieu d’un autre mot.",
-  },
-  {
-    key: "propagate_case",
-    label: "Respecter les majuscules saisies",
-    help: "Si vous saisissez le déclencheur avec une majuscule ou en majuscules, le texte inséré suivra la même casse.",
-  },
-  {
-    key: "left_word",
-    label: "Développer uniquement au début d’un mot",
-    help: "Le déclencheur ne se développe qu’au début d’un mot, pas au milieu.",
-    advanced: true,
-  },
-  {
-    key: "right_word",
-    label: "Développer uniquement à la fin d’un mot",
-    help: "Le déclencheur ne se développe qu’à la fin d’un mot, pas avant d’autres lettres.",
-    advanced: true,
-  },
-];
+type FlagDef = { key: FlagKey; label: string; help: string; advanced?: boolean };
+
+function getFlags(): FlagDef[] {
+  return [
+    {
+      key: "word",
+      label: t("Only expand when I type it as a whole word"),
+      help: t("The trigger only expands when it has a space or punctuation on both sides, so it does not fire inside another word."),
+    },
+    {
+      key: "propagate_case",
+      label: t("Match the capitalization I type"),
+      help: t("Typing the trigger capitalised or in capitals gives a capitalised or all-capitals result."),
+    },
+    {
+      key: "left_word",
+      label: t("Only expand at the start of a word"),
+      help: t("Only expand when the trigger starts a word, so it does not fire in the middle of one."),
+      advanced: true,
+    },
+    {
+      key: "right_word",
+      label: t("Only expand at the end of a word"),
+      help: t("Only expand when the trigger ends a word, so it does not fire before more letters."),
+      advanced: true,
+    },
+  ];
+}
 
 /** The file's own name of an option, shown small next to the plain label in Advanced mode. */
 function KeyName({ name }: { name: string }) {
   return <code className="opt-key">{name}</code>;
 }
 
-const UPPERCASE_STYLES: [string, string][] = [
-  ["", "Par défaut (tout en majuscules)"],
-  ["uppercase", "Tout en majuscules"],
-  ["capitalize", "Première lettre uniquement"],
-  ["capitalize_words", "Première lettre de chaque mot"],
-];
+function uppercaseStyles(): [string, string][] {
+  return [
+    ["", t("Default (all capitals)")],
+    ["uppercase", t("All capitals")],
+    ["capitalize", t("First letter only")],
+    ["capitalize_words", t("First letter of each word")],
+  ];
+}
 
-const FORCE_MODES: [string, string][] = [
-  ["", "Automatique"],
-  ["clipboard", "Coller depuis le presse-papiers"],
-  ["keys", "Saisir au clavier"],
-];
+function forceModes(): [string, string][] {
+  return [
+    ["", t("Automatic")],
+    ["clipboard", t("Paste from the clipboard")],
+    ["keys", t("Type with the keyboard")],
+  ];
+}
 
 function optionLabel(list: [string, string][], value: string): string {
   return list.find(([v]) => v === value)?.[1] ?? value;
@@ -182,19 +190,27 @@ function optionLabel(list: [string, string][], value: string): string {
 export function optionChipTexts(raw: EditorOptions | null | undefined): string[] {
   const o = normalizeOptions(raw);
   const out: string[] = [];
-  if (o.word) out.push("Mot entier");
-  if (o.left_word) out.push("Début de mot");
-  if (o.right_word) out.push("Fin de mot");
+  if (o.word) out.push(t("Whole word"));
+  if (o.left_word) out.push(t("Word start"));
+  if (o.right_word) out.push(t("Word end"));
   if (o.propagate_case) {
     out.push(
       o.uppercase_style
-        ? `Respecter la casse : ${optionLabel(UPPERCASE_STYLES, o.uppercase_style).toLowerCase()}`
-        : "Respecter la casse",
+        ? t("Match case: {style}", { style: optionLabel(uppercaseStyles(), o.uppercase_style).toLowerCase() })
+        : t("Match case"),
     );
   }
-  if (o.force_mode) out.push(o.force_mode === "clipboard" ? "Colle" : o.force_mode === "keys" ? "Saisit" : `Mode : ${o.force_mode}`);
+  if (o.force_mode) out.push(
+      o.force_mode === "clipboard"
+        ? t("Pastes")
+        : o.force_mode === "keys"
+          ? t("Types")
+          : t("Mode: {mode}", { mode: o.force_mode }),
+    );
   if (o.search_terms.length > 0) {
-    out.push(`${o.search_terms.length} terme${o.search_terms.length === 1 ? "" : "s"} de recherche`);
+    out.push(
+      o.search_terms.length === 1 ? t("1 search term") : t("{count} search terms", { count: o.search_terms.length }),
+    );
   }
   return out;
 }
@@ -205,11 +221,11 @@ export function OptionChips({ options }: { options: EditorOptions | null | undef
   if (texts.length === 0) return null;
   return (
     <>
-      <p className="detail-meta">Options</p>
+      <p className="detail-meta">{t("Options")}</p>
       <div className="chips">
-        {texts.map((t) => (
-          <span className="chip" key={t}>
-            {t}
+        {texts.map((text) => (
+          <span className="chip" key={text}>
+            {text}
           </span>
         ))}
       </div>
@@ -227,7 +243,7 @@ function ErrorMessage({ message, onReload }: { message: string; onReload: () => 
       {conflict && (
         <button type="button" className="btn" onClick={onReload}>
           <RefreshCw size={16} aria-hidden="true" />
-          Reload
+          {t("Reload")}
         </button>
       )}
     </div>
@@ -271,17 +287,17 @@ export function NewPhraseButton({
       <div className="new-phrase-row">
         <button type="button" className="btn btn-primary" onClick={onClick} disabled={disabled}>
           <Plus size={16} aria-hidden="true" />
-          {t("new_phrase")}
+          {t("New phrase")}
         </button>
         <button
           type="button"
           className="btn"
           onClick={() => void fromClipboard()}
           disabled={disabled}
-          title={t("phrase.from_clipboard_title")}
+          title={t("Start a new phrase with what you copied, keeping its formatting")}
         >
           <ClipboardPaste size={16} aria-hidden="true" />
-          {t("phrase.from_clipboard")}
+          {t("From clipboard")}
         </button>
       </div>
       {message && (
@@ -315,12 +331,12 @@ export function UnsavedChangesDialog({ onKeep, onDiscard }: { onKeep: () => void
       }}
     >
       <h2 id={titleId} className="confirm-title">
-        Abandonner vos modifications ?
+        {t("Discard your changes?")}
       </h2>
-      <p>Les modifications apportées à cette phrase ne sont pas encore enregistrées. Si vous quittez maintenant, elles seront perdues.</p>
+      <p>{t("You have changes to this phrase that are not saved yet. If you leave now they are lost.")}</p>
       <div className="editor-buttons">
         <button type="button" className="btn btn-primary" autoFocus onClick={onKeep}>
-          Continuer la modification
+          {t("Keep editing")}
         </button>
         <button
           type="button"
@@ -331,7 +347,7 @@ export function UnsavedChangesDialog({ onKeep, onDiscard }: { onKeep: () => void
             onDiscard();
           }}
         >
-          Abandonner les modifications
+          {t("Discard changes")}
         </button>
       </div>
     </dialog>
@@ -382,13 +398,17 @@ function draftText(
   body: string,
   o: EditorOptions,
 ): string {
-  const lines = [`Déclencheur${triggers.length > 1 ? "s" : ""} : ${triggers.join(", ")}`];
-  if (label) lines.push(`Nom : ${label}`);
-  if (description) lines.push(`Description : ${description.replace(/\n/g, "\n  ")}`);
+  const lines = [
+    triggers.length > 1
+      ? t("Triggers: {list}", { list: triggers.join(", ") })
+      : t("Trigger: {list}", { list: triggers.join(", ") }),
+  ];
+  if (label) lines.push(t("Name: {text}", { text: label }));
+  if (description) lines.push(t("Description: {text}", { text: description.replace(/\n/g, "\n  ") }));
   const opts = optionChipTexts(o);
-  if (opts.length > 0) lines.push(`Options : ${opts.join(", ")}`);
-  if (o.search_terms.length > 0) lines.push(`Termes de recherche : ${o.search_terms.join(", ")}`);
-  lines.push("Texte :", body);
+  if (opts.length > 0) lines.push(t("Options: {list}", { list: opts.join(", ") }));
+  if (o.search_terms.length > 0) lines.push(t("Search terms: {list}", { list: o.search_terms.join(", ") }));
+  lines.push(t("Text:"), body);
   return lines.join("\n");
 }
 
@@ -409,6 +429,7 @@ export function PhraseEditor({
   fileDefaultFolder,
   initialFolder,
 }: EditorProps) {
+  const { language } = useTranslation();
   const file = fileProp;
   // A new phrase is saved into this folder first, then moved to where the user chose.
   const [newPlace, setNewPlace] = useState<NewPlace>(initialPlace ?? null);
@@ -453,7 +474,9 @@ export function PhraseEditor({
   const bodyNote = !phrase
     ? null
     : phrase.kind !== "replace"
-      ? `Le texte de cette phrase est enregistré au format ${phrase.kind}. Il ne peut pas encore être modifié ici ; il est affiché en lecture seule.`
+      ? t("This phrase's text is stored as {kind}. It can't be edited here yet; the text is shown read-only.", {
+          kind: phrase.kind,
+        })
       : null;
   // xpando:vars — the Variables editor and Insert macro menu (see VarsEditor.tsx).
   const vars = useVars({
@@ -473,31 +496,36 @@ export function PhraseEditor({
     const problems: string[] = [];
     const warnings: string[] = [];
     if (triggersEditable) {
-      if (triggers.some((t) => t.trim() === "")) problems.push("Chaque déclencheur doit contenir du texte.");
+      if (triggers.some((trig) => trig.trim() === "")) problems.push(t("Every trigger needs text."));
       const seen = new Set<string>();
-      for (const t of triggers) {
-        if (t.trim() === "") continue;
-        if (seen.has(t)) problems.push(`Le déclencheur « ${t} » apparaît deux fois.`);
-        seen.add(t);
+      for (const trig of triggers) {
+        if (trig.trim() === "") continue;
+        if (seen.has(trig)) problems.push(t("The trigger “{trigger}” is listed twice.", { trigger: trig }));
+        seen.add(trig);
         const inFile = folder?.phrases.some(
-          (p) => !p.is_regex && p.index !== phrase?.index && p.triggers.includes(t),
+          (p) => !p.is_regex && p.index !== phrase?.index && p.triggers.includes(trig),
         );
-        if (inFile) problems.push(`Le déclencheur « ${t} » est déjà utilisé par une autre phrase dans ce fichier.`);
+        if (inFile) {
+          problems.push(t("The trigger “{trigger}” is already used by another phrase in this file.", { trigger: trig }));
+        }
         const elsewhere = folders
-          .filter((f) => f.file !== file && f.phrases.some((p) => !p.is_regex && p.triggers.includes(t)))
+          .filter((f) => f.file !== file && f.phrases.some((p) => !p.is_regex && p.triggers.includes(trig)))
           .map((f) => f.name);
         if (elsewhere.length > 0) {
           warnings.push(
-            `« ${t} » est également utilisé dans ${elsewhere.join(", ")}. espanso peut développer l’une ou l’autre phrase.`,
+            t("“{trigger}” is also used in {folders}. espanso may expand either one.", {
+              trigger: trig,
+              folders: elsewhere.join(", "),
+            }),
           );
         }
       }
     }
     if (bodyEditable && (mode === "rich" ? isBlankHtml(body) : body.trim() === "")) {
-      problems.push("Saisissez le texte à insérer."); // xpando:richtext
+      problems.push(t("Enter the text to insert.")); // xpando:richtext
     }
     if (termDraft.trim() !== "") {
-      problems.push("Cliquez sur Ajouter pour conserver le terme de recherche saisi, ou effacez-le.");
+      problems.push(t("Press Add to keep the search term you typed, or clear it."));
     }
     // xpando:vars
     return {
@@ -517,26 +545,29 @@ export function PhraseEditor({
     mode,
     vars.problems,
     vars.warnings,
+    language,
   ]);
 
   // What is set under "More options", so a closed disclosure still says what is inside.
   const moreSummary = [
-    opts.propagate_case === true ? "casse respectée" : null,
-    advanced && opts.left_word === true ? "début de mot" : null,
-    advanced && opts.right_word === true ? "fin de mot" : null,
-    description.trim() !== "" ? "description" : null,
+    opts.propagate_case === true ? t("match capitalization") : null,
+    advanced && opts.left_word === true ? t("start of word") : null,
+    advanced && opts.right_word === true ? t("end of word") : null,
+    description.trim() !== "" ? t("description") : null,
     opts.search_terms.length > 0
-      ? `${opts.search_terms.length} terme${opts.search_terms.length === 1 ? "" : "s"} de recherche`
+      ? opts.search_terms.length === 1
+        ? t("1 search term")
+        : t("{count} search terms", { count: opts.search_terms.length })
       : null,
   ]
     .filter(Boolean)
     .join(", ");
   // Options that only Advanced mode shows: still kept and saved, so say they exist.
   const hiddenOptions = [
-    opts.left_word ? "correspondance au début d’un mot" : null,
-    opts.right_word ? "correspondance à la fin d’un mot" : null,
-    opts.uppercase_style ? "un style de majuscules" : null,
-    opts.force_mode ? "une méthode d’insertion choisie" : null,
+    opts.left_word ? t("start-of-word matching") : null,
+    opts.right_word ? t("end-of-word matching") : null,
+    opts.uppercase_style ? t("a capitals style") : null,
+    opts.force_mode ? t("a chosen way of inserting the text") : null,
   ].filter((x): x is string => x !== null);
 
   const optionsChanged = optionsKey(opts) !== optionsKey(baseOptions);
@@ -550,7 +581,7 @@ export function PhraseEditor({
       mode !== originalMode || // xpando:richtext
       vars.dirty // xpando:vars
     : triggers.length > 1 ||
-      triggers.some((t) => t !== "") ||
+      triggers.some((trig) => trig !== "") ||
       label !== "" ||
       body !== "" ||
       description !== "" ||
@@ -575,7 +606,7 @@ export function PhraseEditor({
   }, [dirty]);
 
   function setTrigger(i: number, value: string) {
-    setTriggers((ts) => ts.map((t, j) => (j === i ? value : t)));
+    setTriggers((ts) => ts.map((trig, j) => (j === i ? value : trig)));
   }
 
   function patchOptions(p: Partial<EditorOptions>) {
@@ -583,9 +614,9 @@ export function PhraseEditor({
   }
 
   function addTerm() {
-    const t = termDraft.trim();
-    if (t === "") return;
-    if (!opts.search_terms.includes(t)) patchOptions({ search_terms: [...opts.search_terms, t] });
+    const term = termDraft.trim();
+    if (term === "") return;
+    if (!opts.search_terms.includes(term)) patchOptions({ search_terms: [...opts.search_terms, term] });
     setTermDraft("");
   }
 
@@ -729,7 +760,10 @@ export function PhraseEditor({
       // The phrase exists already, so leave the editor and say where it ended up.
       onSaved(saved, index);
       onNotice?.(
-        `The phrase was saved in “${folder?.name ?? file}”, but it could not be moved to the chosen apps. ${errorText(err)}`,
+        t("The phrase was saved in “{folder}”, but it could not be moved to the chosen apps. {error}", {
+          folder: folder?.name ?? file,
+          error: errorText(err),
+        }),
       );
     }
   }
@@ -770,15 +804,15 @@ export function PhraseEditor({
     setSaving(false);
     const f = fresh.find((x) => x.file === file);
     if (!f) {
-      setStale("The file this phrase belongs to is gone.");
+      setStale(t("The file this phrase belongs to is gone."));
       return;
     }
     if (phrase) {
       const live = f.phrases.find((p) => p.index === phrase.index);
       if (!live) {
-        setStale("This phrase is no longer in the file.");
+        setStale(t("This phrase is no longer in the file."));
       } else if (!samePhrase(live, phrase)) {
-        setStale("This phrase was changed in the file after you started editing.");
+        setStale(t("This phrase was changed in the file after you started editing."));
       }
     }
     // Otherwise the entry is unchanged on disk: the draft stays and can be saved again.
@@ -790,7 +824,7 @@ export function PhraseEditor({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError("Impossible de copier. Sélectionnez le texte ci-dessus et copiez-le manuellement.");
+      setError(t("Could not copy. Select the text above and copy it by hand."));
     }
   }
 
@@ -805,7 +839,7 @@ export function PhraseEditor({
   }
 
   /** One checkbox of "When it expands", with its longer help one click away. */
-  function flagRow({ key, label: text, help }: (typeof FLAGS)[number]) {
+  function flagRow({ key, label: text, help }: FlagDef) {
     return (
       <div className="opt-row" key={key}>
         <input
@@ -836,24 +870,24 @@ export function PhraseEditor({
 
   if (staleView) {
     return (
-      <div className="editor" role="region" aria-label="Brouillon non enregistré">
-        <h2 className="detail-title">{phrase ? `Brouillon de « ${phraseName(phrase)} »` : "Brouillon d’une nouvelle phrase"}</h2>
+      <div className="editor" role="region" aria-label={t("Unsaved draft")}>
+        <h2 className="detail-title">{phrase ? t("Draft for “{name}”", { name: phraseName(phrase) }) : t("Draft for a new phrase")}</h2>
         <div className="editor-error" role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
           <span className="grow">
-            {stale} Votre brouillon non enregistré est conservé ci-dessous en lecture seule afin de ne rien perdre.
-            Copiez-le, puis fermez-le pour afficher la version actuelle.
+            {stale}{" "}
+            {t("Your unsaved draft is kept below, read-only, so nothing you typed is lost. Copy it, then close this to see the current version.")}
           </span>
         </div>
         <div className="draft-copy">
-          <pre aria-label="Votre brouillon">{draftText(triggers, label, description, body, opts)}</pre>
+          <pre aria-label={t("Your draft")}>{draftText(triggers, label, description, body, opts)}</pre>
           <div className="editor-buttons">
             <button type="button" className="btn btn-primary" onClick={() => void copyDraft()}>
               {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-              {copied ? "Copié" : "Copier le brouillon"}
+              {copied ? t("Copied") : t("Copy draft")}
             </button>
             <button type="button" className="btn" onClick={onCancel}>
-              Fermer le brouillon
+              {t("Close draft")}
             </button>
           </div>
           {error && (
@@ -876,15 +910,15 @@ export function PhraseEditor({
         void save(submitter?.dataset.where === "bottom" ? "bottom" : "top");
       }}
       onKeyDown={onFormKeyDown}
-      aria-label={phrase ? "Modifier la phrase" : t("new_phrase")}
+      aria-label={phrase ? t("Edit phrase") : t("New phrase")}
     >
       <div className="editor-head">
-        <h2 className="detail-title">{phrase ? `Modifier « ${phraseName(phrase)} »` : t("new_phrase")}</h2>
+        <h2 className="detail-title">{phrase ? t("Edit “{name}”", { name: phraseName(phrase) }) : t("New phrase")}</h2>
         {!(phrase && worksIn) && !(!phrase && newWorksIn) && (
           <p className="detail-meta editor-where">
             {phrase
-              ? `Dans ${advanced ? (folder?.file ?? file) : (folder?.name ?? file)}`
-              : `Sera ajoutée à ${advanced ? (folder?.file ?? file) : (folder?.name ?? file)}`}
+              ? t("In {where}", { where: advanced ? (folder?.file ?? file) : (folder?.name ?? file) })
+              : t("Will be added to {where}", { where: advanced ? (folder?.file ?? file) : (folder?.name ?? file) })}
           </p>
         )}
       </div>
@@ -893,15 +927,15 @@ export function PhraseEditor({
         <div className="editor-pair">
         <div className="editor-group" role="group" aria-labelledby={`${uid}-triggers`}>
           <span className="editor-legend" id={`${uid}-triggers`}>
-            {phrase?.is_regex ? "Déclencheur regex" : triggers.length > 1 ? "Déclencheurs" : "Déclencheur"}
+            {phrase?.is_regex ? t("Regex trigger") : triggers.length > 1 ? t("Triggers") : t("Trigger")}
           </span>
-          {triggers.map((t, i) => (
+          {triggers.map((trig, i) => (
             <div className="trigger-row" key={i}>
               <input
                 ref={i === 0 ? firstTrigger : undefined}
                 className="field mono"
-                aria-label={`Déclencheur ${i + 1}`}
-                value={t}
+                aria-label={t("Trigger {number}", { number: i + 1 })}
+                value={trig}
                 readOnly={!triggersEditable}
                 spellCheck={false}
                 autoComplete="off"
@@ -911,8 +945,8 @@ export function PhraseEditor({
                 <button
                   type="button"
                   className="btn btn-icon"
-                  aria-label={`Supprimer le déclencheur ${i + 1}`}
-                  title="Supprimer le déclencheur"
+                  aria-label={t("Remove trigger {number}", { number: i + 1 })}
+                  title={t("Remove trigger")}
                   disabled={triggers.length === 1}
                   onClick={() => setTriggers((ts) => ts.filter((_, j) => j !== i))}
                 >
@@ -925,20 +959,20 @@ export function PhraseEditor({
             <div>
               <button type="button" className="btn btn-quiet" onClick={() => setTriggers((ts) => [...ts, ""])}>
                 <Plus size={16} aria-hidden="true" />
-                Ajouter un autre déclencheur
+                {t("Add another trigger")}
               </button>
             </div>
           ) : (
             <p className="editor-note">
               <Info size={16} aria-hidden="true" />
-              Les déclencheurs regex ne peuvent pas encore être modifiés ici.
+              {t("Regex triggers can't be edited here yet.")}
             </p>
           )}
         </div>
 
         <div className="editor-group">
           <label htmlFor={`${uid}-label`}>
-            Nom <span className="editor-optional">(facultatif)</span>
+            {t("Name")} <span className="editor-optional">{t("(optional)")}</span>
           </label>
           <input
             id={`${uid}-label`}
@@ -953,7 +987,7 @@ export function PhraseEditor({
         {!phrase && newWorksIn && (
           <div className="editor-group" role="group" aria-labelledby={`${uid}-worksin`}>
             <span className="editor-legend" id={`${uid}-worksin`}>
-              S’applique à
+              {t("Works in")}
             </span>
             {newWorksIn(newPlace, setNewPlace)}
           </div>
@@ -961,14 +995,14 @@ export function PhraseEditor({
 
         {folderNames && (
           <div className="editor-group">
-            <label htmlFor={`${uid}-folder`}>Dossier</label>
+            <label htmlFor={`${uid}-folder`}>{t("Folder")}</label>
             <select
               id={`${uid}-folder`}
               className="field editor-dest"
               value={opts.folder ?? fileDefaultFolder ?? ""}
               onChange={(e) => patchOptions({ folder: e.target.value })}
             >
-              <option value="">Aucun dossier</option>
+              <option value="">{t("No folder")}</option>
               {[...new Set([...(folderNames ?? []), opts.folder ?? fileDefaultFolder ?? ""])]
                 .filter(Boolean)
                 .map((n) => (
@@ -983,7 +1017,7 @@ export function PhraseEditor({
         {phrase && worksIn && (
           <div className="editor-group" role="group" aria-labelledby={`${uid}-worksin`}>
             <span className="editor-legend" id={`${uid}-worksin`}>
-              S’applique à
+              {t("Works in")}
             </span>
             {worksIn(dirty)}
           </div>
@@ -992,7 +1026,7 @@ export function PhraseEditor({
         <div className="editor-group">
           <div className="rt-labelrow">
             <label htmlFor={`${uid}-body`} id={`${uid}-body-label`}>
-              Texte
+              {t("Text")}
             </label>
             {bodyEditable && (
               <BodyModeSwitch
@@ -1052,7 +1086,7 @@ export function PhraseEditor({
 
         {vars.section /* xpando:vars */}
 
-        <div className="editor-group">{flagRow(FLAGS[0])}</div>
+        <div className="editor-group">{flagRow(getFlags()[0])}</div>
 
         <details
           className="editor-more"
@@ -1061,21 +1095,22 @@ export function PhraseEditor({
         >
           <summary>
             <ChevronRight size={16} aria-hidden="true" className="editor-more-chev" />
-            Plus d’options
+            {t("More options")}
             {moreSummary && <span className="editor-more-sum">{moreSummary}</span>}
           </summary>
           <div className="editor-more-body">
             <div className="editor-group" role="group" aria-labelledby={`${uid}-match`}>
               <span className="editor-legend" id={`${uid}-match`}>
-                Correspondance
+                {t("Matching")}
               </span>
-              {FLAGS.slice(1)
+              {getFlags()
+                .slice(1)
                 .filter((f) => advanced || !f.advanced)
                 .map(flagRow)}
           {advanced && (
             <div className="opt-select opt-indent">
               <label htmlFor={`${uid}-upper`}>
-                Style des majuscules <KeyName name="uppercase_style" />
+                {t("Capitals style")} <KeyName name="uppercase_style" />
               </label>
               <select
                 id={`${uid}-upper`}
@@ -1085,25 +1120,24 @@ export function PhraseEditor({
                 aria-describedby={`${uid}-upper-help`}
                 onChange={(e) => patchOptions({ uppercase_style: e.target.value || null })}
               >
-                {opts.uppercase_style && !UPPERCASE_STYLES.some(([v]) => v === opts.uppercase_style) && (
-                  <option value={opts.uppercase_style}>{opts.uppercase_style} (non reconnu)</option>
+                {opts.uppercase_style && !uppercaseStyles().some(([v]) => v === opts.uppercase_style) && (
+                  <option value={opts.uppercase_style}>{opts.uppercase_style} {t("(not recognised)")}</option>
                 )}
-                {UPPERCASE_STYLES.map(([v, text]) => (
+                {uppercaseStyles().map(([v, text]) => (
                   <option key={v} value={v}>
                     {text}
                   </option>
                 ))}
               </select>
               <p className="opt-help" id={`${uid}-upper-help`}>
-                Définit la casse du texte lorsque vous saisissez le déclencheur en majuscules. Nécessite l’option
-                « Respecter les majuscules saisies ».
+                {t("How the text is capitalised when you type the trigger in capitals. Needs “Match the capitalization I type”.")}
               </p>
             </div>
           )}
             </div>
 
             <div className="editor-group">
-              <label htmlFor={`${uid}-desc`}>Description</label>
+              <label htmlFor={`${uid}-desc`}>{t("Description")}</label>
               <textarea
                 id={`${uid}-desc`}
                 className="field"
@@ -1113,26 +1147,29 @@ export function PhraseEditor({
                 onChange={(e) => setDescription(e.target.value)}
               />
               <p className="editor-note" id={`${uid}-desc-help`}>
-                Notes personnelles.{advanced && " Enregistrées comme commentaire # au-dessus de la phrase dans le fichier."}
+                {t("Notes for yourself.")}
+                {advanced && " " + t("Saved as a # comment above the phrase in the file.")}
               </p>
             </div>
 
             <div className="editor-group" role="group" aria-labelledby={`${uid}-terms`}>
               <span className="editor-legend" id={`${uid}-terms`}>
-                Termes de recherche
+                {t("Search terms")}
               </span>
-              <p className="editor-note">Des mots supplémentaires pour retrouver cette phrase. Ils ne modifient pas son développement.</p>
+              <p className="editor-note">
+                {t("Extra words that find this phrase when you search. They don't change expansion.")}
+              </p>
               {opts.search_terms.length > 0 && (
                 <ul className="term-list">
-                  {opts.search_terms.map((t) => (
-                    <li key={t}>
-                      <span className="chip grow">{t}</span>
+                  {opts.search_terms.map((term) => (
+                    <li key={term}>
+                      <span className="chip grow">{term}</span>
                       <button
                         type="button"
                         className="btn btn-icon"
-                        aria-label={`Supprimer le terme de recherche ${t}`}
-                        title="Supprimer le terme de recherche"
-                        onClick={() => patchOptions({ search_terms: opts.search_terms.filter((x) => x !== t) })}
+                        aria-label={t("Remove search term {term}", { term })}
+                        title={t("Remove search term")}
+                        onClick={() => patchOptions({ search_terms: opts.search_terms.filter((x) => x !== term) })}
                       >
                         <X size={16} aria-hidden="true" />
                       </button>
@@ -1143,7 +1180,7 @@ export function PhraseEditor({
               <div className="term-row">
                 <input
                   className="field"
-                  aria-label="Nouveau terme de recherche"
+                  aria-label={t("New search term")}
                   value={termDraft}
                   autoComplete="off"
                   onChange={(e) => setTermDraft(e.target.value)}
@@ -1156,7 +1193,7 @@ export function PhraseEditor({
                 />
                 <button type="button" className="btn" onClick={addTerm} disabled={termDraft.trim() === ""}>
                   <Plus size={16} aria-hidden="true" />
-                  Ajouter
+                  {t("Add")}
                 </button>
               </div>
             </div>
@@ -1164,18 +1201,20 @@ export function PhraseEditor({
             {!advanced && hiddenOptions.length > 0 && (
               <p className="editor-note">
                 <Info size={16} aria-hidden="true" />
-                Cette phrase utilise également {listWords(hiddenOptions)}. Activez le mode avancé pour le modifier.
+                {hiddenOptions.length === 1
+                  ? t("This phrase also uses {list}. Turn on Advanced to change it.", { list: listWords(hiddenOptions) })
+                  : t("This phrase also uses {list}. Turn on Advanced to change them.", { list: listWords(hiddenOptions) })}
               </p>
             )}
 
             {advanced && (
               <div className="editor-group editor-adv" role="group" aria-labelledby={`${uid}-adv`}>
                 <span className="editor-legend" id={`${uid}-adv`}>
-                  Insertion
+                  {t("Insertion")}
                 </span>
                 <div className="opt-select">
                   <label htmlFor={`${uid}-mode`}>
-                    Méthode d’insertion du texte <KeyName name="force_mode" />
+                    {t("How the text is inserted")} <KeyName name="force_mode" />
                   </label>
                   <select
                     id={`${uid}-mode`}
@@ -1184,17 +1223,17 @@ export function PhraseEditor({
                     aria-describedby={`${uid}-mode-help`}
                     onChange={(e) => patchOptions({ force_mode: e.target.value || null })}
                   >
-                    {opts.force_mode && !FORCE_MODES.some(([v]) => v === opts.force_mode) && (
-                      <option value={opts.force_mode}>{opts.force_mode} (non reconnu)</option>
+                    {opts.force_mode && !forceModes().some(([v]) => v === opts.force_mode) && (
+                      <option value={opts.force_mode}>{opts.force_mode} {t("(not recognised)")}</option>
                     )}
-                    {FORCE_MODES.map(([v, text]) => (
+                    {forceModes().map(([v, text]) => (
                       <option key={v} value={v}>
                         {text}
                       </option>
                     ))}
                   </select>
                   <p className="opt-help" id={`${uid}-mode-help`}>
-                    L’option automatique est recommandée. Choisissez le collage si des caractères manquent lors de la saisie, ou la saisie si une application bloque le collage.
+                    {t("Automatic is best. Choose paste if typing drops characters, or typing if an app blocks paste.")}
                   </p>
                 </div>
               </div>
@@ -1222,7 +1261,7 @@ export function PhraseEditor({
       )}
       {error && saveFrom === "bottom" && <ErrorMessage message={error} onReload={() => void reload()} />}
 
-      <div className="editor-topbar" role="toolbar" aria-label="Enregistrer ou annuler cette phrase">
+      <div className="editor-topbar" role="toolbar" aria-label={t("Save or cancel this phrase")}>
         <div className="editor-buttons">
           <button
             type="submit"
@@ -1230,18 +1269,18 @@ export function PhraseEditor({
             data-where="top"
             disabled={saveDisabled}
             aria-describedby={problems.length > 0 ? `${uid}-topbar-note` : undefined}
-            title="Enregistrer (Ctrl+S)"
+            title={t("Save (Ctrl+S)")}
           >
             <Save size={16} aria-hidden="true" />
-            {saving ? "Enregistrement…" : "Enregistrer"}
+            {saving ? t("Saving…") : t("Save")}
           </button>
-          <button type="button" className="btn" onClick={onCancel} disabled={saving} title="Annuler (Échap)">
-            Annuler
+          <button type="button" className="btn" onClick={onCancel} disabled={saving} title={t("Cancel (Esc)")}>
+            {t("Cancel")}
           </button>
           {dirty && (
             <span className="editor-unsaved">
               <span className="editor-unsaved-dot" aria-hidden="true" />
-              Modifications non enregistrées
+              {t("Unsaved changes")}
             </span>
           )}
         </div>
@@ -1249,8 +1288,8 @@ export function PhraseEditor({
           <p className="editor-topbar-note" id={`${uid}-topbar-note`}>
             <AlertTriangle size={16} aria-hidden="true" />
             <span>
-              Enregistrement impossible : {problems[0]}
-              {problems.length > 1 ? ` (et ${problems.length - 1} autre(s) problème(s) ci-dessous)` : ""}
+              {t("Can't save yet: {problem}", { problem: problems[0] })}
+              {problems.length > 1 ? " " + t("(and {count} more below)", { count: problems.length - 1 }) : ""}
             </span>
           </p>
         )}
@@ -1276,11 +1315,11 @@ export function PhraseActions({ folder, phrase, onEdit, onDeleted, onReload }: A
     <div className="detail-actions">
       <button type="button" className="btn btn-primary" onClick={onEdit}>
         <Pencil size={16} aria-hidden="true" />
-        Modifier
+        {t("Edit")}
       </button>
       <button type="button" className="btn" onClick={() => setConfirming(true)}>
         <Trash2 size={16} aria-hidden="true" />
-        Supprimer
+        {t("Delete")}
       </button>
       {confirming && (
         <ConfirmDelete
@@ -1338,37 +1377,37 @@ function ConfirmDelete({
   return (
     <dialog ref={ref} className="confirm" aria-labelledby={titleId} onClose={onClose}>
       <h2 id={titleId} className="confirm-title">
-        Supprimer « {phraseName(phrase)} » ?
+        {t("Delete “{name}”?", { name: phraseName(phrase) })}
       </h2>
       <p>
-        Cette action supprime la phrase{" "}
-        {phrase.triggers.map((t) => (
-          <span className="chip" key={t}>
-            {t}
+        {t("This removes the phrase")}{" "}
+        {phrase.triggers.map((trig) => (
+          <span className="chip" key={trig}>
+            {trig}
           </span>
         ))}{" "}
-        du dossier « {folder.name} ». Une copie de sauvegarde du fichier sera conservée.
+        {t("from “{folder}”. A backup copy of the file is kept.", { folder: folder.name })}
       </p>
       {advanced && (
         <ul className="confirm-list">
-          <li>Fichier : {folder.file}</li>
-          {phrase.line !== null && <li>Entrée commençant à la ligne {phrase.line}.</li>}
+          <li>{t("File: {file}", { file: folder.file })}</li>
+          {phrase.line !== null && <li>{t("The entry starting at line {line}.", { line: phrase.line })}</li>}
           {phrase.comment && (
             <li>
-              Commentaire associé : <q className="confirm-comment">{phrase.comment}</q>
+              {t("The comment above it:")} <q className="confirm-comment">{phrase.comment}</q>
             </li>
           )}
-          <li>Rien d’autre ne sera modifié dans le fichier. La sauvegarde créée est {folder.file}.bak.</li>
+          <li>{t("Nothing else in the file changes. The one-time backup is {file}.bak.", { file: folder.file })}</li>
         </ul>
       )}
       {error && <ErrorMessage message={error} onReload={() => void onReload().then(onClose)} />}
       <div className="editor-buttons">
         <button type="button" className="btn btn-danger" onClick={remove} disabled={busy}>
           <Trash2 size={16} aria-hidden="true" />
-          {busy ? "Suppression…" : "Supprimer la phrase"}
+          {busy ? t("Deleting…") : t("Delete phrase")}
         </button>
         <button type="button" className="btn" autoFocus onClick={() => ref.current?.close()} disabled={busy}>
-          Annuler
+          {t("Cancel")}
         </button>
       </div>
     </dialog>

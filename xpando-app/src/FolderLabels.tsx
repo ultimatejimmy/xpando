@@ -12,11 +12,11 @@ interface Existing {
 
 function nameProblem(name: string, existing: string[], current: string | null): string | null {
   const n = name.trim();
-  if (n === "") return t("folder.enter_name");
-  if ([...n].length > 60) return t("folder.max_length");
-  if (/[\u0000-\u001f]/.test(n)) return t("folder.control_chars");
+  if (n === "") return t("Enter a folder name.");
+  if ([...n].length > 60) return t("Folder names cannot be longer than 60 characters.");
+  if (/[\u0000-\u001f]/.test(n)) return t("Folder names cannot contain control characters.");
   if (!sameFolder(n, current) && existing.some((e) => sameFolder(e, n))) {
-    return t("folder.duplicate").replace("{name}", () => n);
+    return t("A folder named \"{name}\" already exists.", { name: n });
   }
   return null;
 }
@@ -28,12 +28,12 @@ export function NewFolderLabelButton({ names, onCreate }: Existing & { onCreate:
     <>
       <button type="button" className="btn fm-new" onClick={() => setOpen(true)}>
         <FolderPlus size={16} aria-hidden="true" />
-        {t("folder.new")}
+        {t("New folder")}
       </button>
       {open && (
         <NameDialog
-          title={t("folder.new")}
-          action={t("folder.create")}
+          title={t("New folder")}
+          action={t("Create folder")}
           initial=""
           current={null}
           names={names}
@@ -86,7 +86,7 @@ function NameDialog({
   return (
     <Dialog title={title} labelId={titleId} dialog={dialog}>
       <form onSubmit={submit} className="fm-form">
-        <label htmlFor={fieldId}>{t("folder.name")}</label>
+        <label htmlFor={fieldId}>{t("Folder name")}</label>
         <input
           id={fieldId}
           className="field"
@@ -98,10 +98,10 @@ function NameDialog({
         {error && <Problem message={error} />}
         <div className="fm-buttons">
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? t("folder.saving") : action}
+            {busy ? t("Saving...") : action}
           </button>
           <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-            {t("folder.cancel")}
+            {t("Cancel")}
           </button>
         </div>
       </form>
@@ -147,8 +147,8 @@ export function FolderLabelMenu({
       <button
         type="button"
         className="btn btn-icon"
-        aria-label={t("folder.options")}
-        title={t("folder.options")}
+        aria-label={t("Folder options")}
+        title={t("Folder options")}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={`${uid}-menu`}
@@ -157,7 +157,7 @@ export function FolderLabelMenu({
         <MoreHorizontal size={18} aria-hidden="true" />
       </button>
       {open && (
-        <div className="fm-menu-list" role="menu" id={`${uid}-menu`} aria-label={t("folder.options")}>
+        <div className="fm-menu-list" role="menu" id={`${uid}-menu`} aria-label={t("Folder options")}>
           <button
             type="button"
             role="menuitem"
@@ -168,7 +168,7 @@ export function FolderLabelMenu({
             }}
           >
             <Pencil size={16} aria-hidden="true" />
-            {t("folder.rename")}
+            {t("Rename folder")}
           </button>
           <button
             type="button"
@@ -180,14 +180,14 @@ export function FolderLabelMenu({
             }}
           >
             <Trash2 size={16} aria-hidden="true" />
-            {t("folder.delete")}
+            {t("Delete folder")}
           </button>
         </div>
       )}
       {which === "rename" && (
         <NameDialog
-          title={t("folder.rename")}
-          action={t("folder.rename")}
+          title={t("Rename folder")}
+          action={t("Rename")}
           initial={name}
           current={name}
           names={names}
@@ -228,24 +228,24 @@ function DeleteDialog({
   }
   return (
     <Dialog
-      title={t("folder.delete_confirm").replace("{name}", () => name)}
+      title={t("Delete the folder \"{name}\"?", { name })}
       labelId={titleId}
       dialog={dialog}
     >
       <p>
         {count === 0
-          ? t("folder.empty")
+          ? t("The folder is empty.")
           : count === 1
-            ? t("folder.delete_one")
-            : t("folder.delete_many").replace("{count}", String(count))}
+            ? t("Its phrase will not be deleted. It will remain in your list without a folder.")
+            : t("Its {count} phrases will not be deleted. They will remain in your list without a folder.", { count })}
       </p>
       {error && <Problem message={error} />}
       <div className="fm-buttons">
         <button type="button" className="btn btn-danger" onClick={() => void go()} disabled={busy}>
-          {busy ? t("folder.deleting") : t("folder.delete")}
+          {busy ? t("Deleting...") : t("Delete folder")}
         </button>
         <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-          {t("folder.cancel")}
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>
