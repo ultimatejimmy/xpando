@@ -297,9 +297,13 @@ pub fn prepare(env: &Env, settings: &Settings) -> Result<DataDir, String> {
 }
 
 /// Whether `dir` already holds xpando or espanso data (any `*.yml` under `match` or `config`).
+/// The engine's own `config/default.yml` does not count: the engine creates it on every start,
+/// so a brand-new folder has it before the person has done anything.
 pub fn has_data(dir: &Path) -> bool {
     let (mut skipped, mut failed) = (Vec::new(), Vec::new());
-    !copytree::walk(dir, &["match", "config"], true, &mut skipped, &mut failed).is_empty()
+    copytree::walk(dir, &["match", "config"], true, &mut skipped, &mut failed)
+        .iter()
+        .any(|f| f.rel != "config/default.yml" && f.rel != "config/default.yaml")
 }
 
 /// Copies everything in the data folder `from` into `to`: `match/`, `config/` and any other
@@ -766,6 +770,17 @@ mod tests {
         fs::write(dir.join("match/readme.txt"), "x").unwrap();
         assert!(!has_data(&dir));
         fs::write(dir.join("match/base.yml"), "matches: []\n").unwrap();
+        assert!(has_data(&dir));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_engines_default_config_alone_is_not_data() {
+        let dir = temp_dir("hasdata-default");
+        ensure_layout(&dir, false).unwrap();
+        fs::write(dir.join("config/default.yml"), "# engine\n").unwrap();
+        assert!(!has_data(&dir));
+        fs::write(dir.join("config/work.yml"), "filter_title: x\n").unwrap();
         assert!(has_data(&dir));
         fs::remove_dir_all(&dir).unwrap();
     }
