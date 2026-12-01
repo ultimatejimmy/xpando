@@ -15,8 +15,8 @@ fi
 inner='
 set -u
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq >/dev/null || exit 10
-apt-get install -y --no-install-recommends /pkg.deb > /tmp/apt.log 2>&1 || { tail -40 /tmp/apt.log; exit 11; }
+apt-get -o Acquire::Retries=5 update -qq >/dev/null || exit 10
+apt-get -o Acquire::Retries=5 install -y --no-install-recommends /pkg.deb > /tmp/apt.log 2>&1 || { tail -40 /tmp/apt.log; exit 11; }
 status=0
 for bin in /usr/bin/xpando-engine /usr/bin/xpando-engine-wayland /usr/bin/xpando-app; do
   if ldd "$bin" | grep "not found"; then
