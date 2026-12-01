@@ -156,6 +156,8 @@ export interface EngineRun {
   running: boolean;
   stopped_by_user: boolean;
   at_login: boolean;
+  /** The portable copy (unpacked from a zip): it keeps everything in its own folder. */
+  portable: boolean;
   problem: string | null;
   /** The desktop session is Wayland. */
   wayland: boolean;
@@ -402,11 +404,40 @@ export function ExpansionSection() {
       )}
       <SwitchRow
         title={t("Start when I sign in to this computer")}
+        help={
+          run.portable
+            ? t("This remembers the folder xpando is in. If you move the folder, turn it on again.")
+            : undefined
+        }
         checked={run.at_login}
         disabled={busy}
         onChange={(on) => void act("engine_set_at_login", { on })}
       />
       <SearchShortcutRow />
+      {run.portable && (
+        <SettingsRow
+          title={t("Portable copy")}
+          help={t(
+            "xpando keeps everything in its own folder and does not use your user profile. Expansion keeps running after you close the window, which stops the folder being moved or deleted. Turn it off and quit first.",
+          )}
+        >
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setError(null);
+              invoke("engine_quit").catch((e) => {
+                setError(String(e));
+                setBusy(false);
+              });
+            }}
+          >
+            {t("Turn off and quit")}
+          </button>
+        </SettingsRow>
+      )}
       {error && (
         <div className="st-row">
           <p className="fm-problem" role="alert" style={{ margin: 0 }}>

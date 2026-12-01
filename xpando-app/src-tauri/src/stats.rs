@@ -4,13 +4,13 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use xpando_core::stats::{self, Range, StatsSettings, Summary};
 
 use crate::engine_run::stats_dir;
 
 fn settings_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path().app_config_dir().map_err(|e| e.to_string())
+    crate::portable::settings_dir(app)
 }
 
 /// Time and money saved for a period. `tz_offset_min` is how many minutes the user's clock is

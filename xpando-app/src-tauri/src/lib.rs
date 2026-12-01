@@ -5,6 +5,7 @@ mod edit;
 mod engine;
 mod engine_run;
 mod folders;
+mod portable;
 mod richtext;
 mod stats;
 mod update;
@@ -36,7 +37,12 @@ pub fn run() {
                 // The window is not created from the config alone, so the sign-in start above
                 // never loads a web view.
                 if let Some(cfg) = app.config().app.windows.first() {
-                    tauri::WebviewWindowBuilder::from_config(app.handle(), cfg)?.build()?;
+                    let mut window = tauri::WebviewWindowBuilder::from_config(app.handle(), cfg)?;
+                    // Portable: keep the web view's cache next to the app, not in the profile.
+                    if let Some(dir) = portable::webview_dir() {
+                        window = window.data_directory(dir);
+                    }
+                    window.build()?;
                 }
                 std::thread::spawn(move || engine_run::start_if_wanted(&handle));
             }
@@ -66,6 +72,7 @@ pub fn run() {
             engine_run::engine_stop,
             engine_run::engine_grant_permission,
             engine_run::engine_restart,
+            engine_run::engine_quit,
             engine_run::engine_set_at_login,
             engine_run::search_shortcut_get,
             engine_run::search_shortcut_set,

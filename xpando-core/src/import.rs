@@ -148,6 +148,7 @@ mod tests {
             home: Some(root.join("home")),
             xdg_config_home: None,
             espanso_config_dir: None,
+            portable_root: None,
         }
     }
 

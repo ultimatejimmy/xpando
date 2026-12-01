@@ -32,6 +32,16 @@ Ordering, oldest to newest, for one day: `2026.11.23-beta` < `2026.11.23-beta2` 
 Month and day are written **without zero padding** (`2026.1.5`, not `2026.01.05`); this is the
 default until changed, since the examples (`2026.11.23`) don't show a single-digit month or day.
 
+## The Windows portable zip
+
+Every release also carries `xpando_<version>_x64-portable.zip`, made in the Windows build job of
+`release.yml` from the same `xpando.exe` and `xpando-engine.exe` as the installer plus an empty
+`xpando.portable` file. That file turns on portable mode (`xpando-app/src-tauri/src/portable.rs`,
+`xpando_core::datadir`): settings, phrases, the engine's files and the web view cache all go in
+`xpando-data` next to the app. The zip is unsigned and is not listed in `latest.json`; the portable
+copy never installs updates itself, it opens the release page. It is covered by `SHA256SUMS.txt`
+like every other file.
+
 ## Matching the version to the build tools (decided; internal only)
 
 Cargo, Tauri, npm and the Tauri updater require
