@@ -32,8 +32,13 @@ pub struct EngineRun {
     pub at_login: bool,
     /// Why it is not running, in plain words, when that is known.
     pub problem: Option<String>,
-    /// The desktop session is Wayland, where the engine (an X11 build) cannot see typing.
+    /// The desktop session is Wayland.
     pub wayland: bool,
+    /// This install has the Wayland engine (the Linux package does; the AppImage does not), and
+    /// it is the one in use. Without it, an X11 build cannot see typing on Wayland.
+    pub wayland_engine: bool,
+    /// The Wayland engine lacks the permission it needs to read the keyboard.
+    pub needs_permission: bool,
 }
 
 /// Whether the session is Wayland. `XDG_SESSION_TYPE` decides; when it is not set, a
@@ -43,6 +48,42 @@ fn is_wayland(session_type: Option<&str>, wayland_display: Option<&str>) -> bool
         Some(s) => s.eq_ignore_ascii_case("wayland"),
         None => wayland_display.is_some_and(|d| !d.trim().is_empty()),
     }
+}
+
+/// The Wayland engine installed next to the app (the Linux package only).
+fn wayland_engine_path() -> Option<PathBuf> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let path = std::env::current_exe()
+        .ok()?
+        .parent()?
+        .join("xpando-engine-wayland");
+    path.is_file().then_some(path)
+}
+
+/// A system tool by full path in the usual places, so a program of the same name in the
+/// current folder is never run.
+fn system_tool(name: &str) -> Option<PathBuf> {
+    ["/usr/sbin", "/sbin", "/usr/bin", "/bin"]
+        .iter()
+        .map(|dir| Path::new(dir).join(name))
+        .find(|p| p.is_file())
+}
+
+/// Whether the Wayland engine has `cap_dac_override`, which it needs to read `/dev/input` and
+/// type through `uinput`.
+fn has_wayland_permission(engine: &Path) -> bool {
+    let Some(getcap) = system_tool("getcap") else {
+        return false;
+    };
+    Command::new(getcap)
+        .arg(engine)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains("cap_dac_override"))
+        .unwrap_or(false)
 }
 
 fn wayland_session() -> bool {
@@ -95,6 +136,12 @@ fn set_stopped_by_user(app: &AppHandle, stopped: bool) {
 
 /// xpando's own engine, never a stock espanso.
 fn engine_path(app: &AppHandle) -> Result<PathBuf, String> {
+    // On a Wayland session the X11 engine cannot see typing, so use the Wayland one when there is one.
+    if wayland_session() {
+        if let Some(path) = wayland_engine_path() {
+            return Ok(path);
+        }
+    }
     let status = engine_status(app.clone());
     match (status.kind, status.path) {
         (EngineKind::Xpando, Some(path)) => Ok(PathBuf::from(path)),
@@ -312,12 +359,19 @@ fn set_at_login(on: bool) -> Result<(), String> {
 // ---- commands ----------------------------------------------------------------------------
 
 fn snapshot(app: &AppHandle, problem: Option<String>) -> EngineRun {
+    let wayland = wayland_session();
+    let wayland_engine = if wayland { wayland_engine_path() } else { None };
+    let needs_permission = wayland_engine
+        .as_deref()
+        .is_some_and(|p| !has_wayland_permission(p));
     EngineRun {
         running: is_running(app),
         stopped_by_user: stopped_by_user(app),
         at_login: at_login(),
         problem,
-        wayland: wayland_session(),
+        wayland,
+        wayland_engine: wayland_engine.is_some(),
+        needs_permission,
     }
 }
 
@@ -334,6 +388,8 @@ pub async fn engine_run_state(app: AppHandle) -> EngineRun {
         at_login: false,
         problem: Some("Could not check the engine.".into()),
         wayland: wayland_session(),
+        wayland_engine: false,
+        needs_permission: false,
     })
 }
 
@@ -343,6 +399,40 @@ pub async fn engine_start(app: AppHandle) -> Result<EngineRun, String> {
         set_stopped_by_user(&app, false);
         let result = start(&app);
         match result {
+            Ok(()) => Ok(snapshot(&app, None)),
+            Err(e) => Ok(snapshot(&app, Some(e))),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Gives the Wayland engine the permission it needs, through the system's password prompt
+/// (`pkexec`), then restarts it so it takes effect. Only ever acts on the engine next to the app.
+#[tauri::command]
+pub async fn engine_grant_permission(app: AppHandle) -> Result<EngineRun, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let engine = wayland_engine_path()
+            .ok_or_else(|| "This install has no Wayland engine to give permission to.".to_string())?;
+        let pkexec = system_tool("pkexec")
+            .ok_or_else(|| "The pkexec program was not found, so xpando cannot ask for your password.".to_string())?;
+        let setcap = system_tool("setcap").ok_or_else(|| {
+            "The setcap program was not found. Install it (on Ubuntu or Debian: sudo apt install libcap2-bin).".to_string()
+        })?;
+        let status = Command::new(pkexec)
+            .arg(setcap)
+            .arg("cap_dac_override+p")
+            .arg(&engine)
+            .stdin(Stdio::null())
+            .status()
+            .map_err(|e| format!("Could not ask for permission: {e}"))?;
+        if !status.success() {
+            return Err("The permission was not given (the password window was closed, or the password was wrong).".to_string());
+        }
+        // The engine reads its permissions when it starts.
+        let _ = stop(&app);
+        set_stopped_by_user(&app, false);
+        match start(&app) {
             Ok(()) => Ok(snapshot(&app, None)),
             Err(e) => Ok(snapshot(&app, Some(e))),
         }

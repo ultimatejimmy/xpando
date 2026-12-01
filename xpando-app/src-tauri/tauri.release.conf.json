@@ -9,36 +9,6 @@
       "nsis": {
         "installerHooks": "installer-hooks.nsh"
       }
-    },
-    "linux": {
-      "deb": {
-        "depends": [
-          "curl",
-          "libx11-6",
-          "libxcb1",
-          "libxtst6",
-          "libxkbcommon0",
-          "libxxf86vm1",
-          "libsm6",
-          "libice6",
-          "libcairo2",
-          "libpango-1.0-0",
-          "libgdk-pixbuf-2.0-0",
-          "libglib2.0-0",
-          "libnotify4",
-          "libpng16-16",
-          "libexpat1",
-          "zlib1g",
-          "libwebp7",
-          "libzstd1",
-          "libdeflate0",
-          "libjbig0",
-          "liblzma5"
-        ],
-        "files": {
-          "/usr/lib/xpando": "linux-libs"
-        }
-      }
     }
   }
 }

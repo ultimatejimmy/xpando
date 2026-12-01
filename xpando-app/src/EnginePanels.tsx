@@ -157,31 +157,74 @@ export interface EngineRun {
   stopped_by_user: boolean;
   at_login: boolean;
   problem: string | null;
-  /** The desktop session is Wayland, where the engine cannot see typing. */
+  /** The desktop session is Wayland. */
   wayland: boolean;
+  /** This install has the Wayland engine and it is the one in use. */
+  wayland_engine: boolean;
+  /** The Wayland engine lacks the permission it needs to read the keyboard. */
+  needs_permission: boolean;
 }
 
-/** Shown on a Linux Wayland session: the engine is an X11 build and cannot see typing there. */
+/**
+ * Shown on a Linux Wayland session. With the Wayland engine (the .deb) it asks for the permission
+ * the engine needs to read the keyboard; without it (the AppImage) it says phrases cannot expand.
+ */
 export function WaylandBanner() {
-  const [wayland, setWayland] = useState(false);
+  const [run, setRun] = useState<EngineRun | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     invoke<EngineRun>("engine_run_state")
-      .then((r) => setWayland(r.wayland))
-      .catch(() => setWayland(false));
+      .then(setRun)
+      .catch(() => setRun(null));
   }, []);
-  if (!wayland || hidden) return null;
+
+  async function allow() {
+    setBusy(true);
+    setError(null);
+    try {
+      setRun(await invoke<EngineRun>("engine_grant_permission"));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!run || !run.wayland || hidden) return null;
+  if (run.wayland_engine && !run.needs_permission) return null;
+  const needsPermission = run.wayland_engine;
   return (
     <div className="df-banner df-banner-warn" role="alert">
       <AlertTriangle size={18} aria-hidden="true" />
       <div className="df-banner-body">
-        <strong>{t("Phrases cannot expand in a Wayland session.")}</strong>
-        <p>
-          {t(
-            "xpando can only watch your typing in an X11 session. Log out, choose an X11 session from the menu on the login screen (on Ubuntu: the gear icon, then Ubuntu on Xorg), and sign in again.",
-          )}
-        </p>
+        {needsPermission ? (
+          <>
+            <strong>{t("xpando needs your permission to read the keyboard.")}</strong>
+            <p>
+              {t(
+                "On a Wayland desktop, xpando reads the keyboard directly, and Linux only allows that with a permission. Click Allow and enter your password once.",
+              )}
+            </p>
+          </>
+        ) : (
+          <>
+            <strong>{t("Phrases cannot expand in a Wayland session.")}</strong>
+            <p>
+              {t(
+                "xpando can only watch your typing in an X11 session. Log out, choose an X11 session from the menu on the login screen (on Ubuntu: the gear icon, then Ubuntu on Xorg), and sign in again.",
+              )}
+            </p>
+          </>
+        )}
+        {error && <p className="error">{error}</p>}
       </div>
+      {needsPermission && (
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void allow()}>
+          {t("Allow")}
+        </button>
+      )}
       <button type="button" className="btn btn-icon" aria-label={t("Hide this message")} onClick={() => setHidden(true)}>
         <X size={16} aria-hidden="true" />
       </button>
