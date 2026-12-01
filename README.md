@@ -110,6 +110,7 @@ Get the installer for your system from the [latest release](https://github.com/u
 | System | File |
 | :----- | :--- |
 | Windows (primary) | `xpando_<version>_x64-setup.exe` |
+| Windows, no install | `xpando_<version>_x64-portable.zip` (unpack and run) |
 | macOS | `xpando_<version>_universal.dmg` |
 | Linux | `xpando_<version>_amd64.AppImage` or `.deb` |
 

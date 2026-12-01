@@ -20,6 +20,24 @@ use crate::syncsafe::{find_conflicted_copies, ConflictedCopy};
 
 /// The folder name used under the OS config location.
 pub const APP_DIR_NAME: &str = "xpando";
+
+/// An empty file with this name next to the app turns on portable mode: everything xpando
+/// keeps (settings, phrases, the engine's files) goes in `xpando-data` next to the app, so the
+/// folder can be unpacked anywhere, moved, or deleted without leaving anything behind.
+pub const PORTABLE_MARKER: &str = "xpando.portable";
+/// The folder, next to the app, that holds everything in portable mode.
+pub const PORTABLE_DATA_DIR: &str = "xpando-data";
+/// Where the phrases live inside [`PORTABLE_DATA_DIR`] unless the user picks another folder.
+const PORTABLE_PHRASES_DIR: &str = "data";
+
+/// Portable mode for an app in `exe_dir`: the folder that holds everything, or `None` when
+/// the marker file is not there.
+pub fn portable_root_for(exe_dir: &Path) -> Option<PathBuf> {
+    exe_dir
+        .join(PORTABLE_MARKER)
+        .is_file()
+        .then(|| exe_dir.join(PORTABLE_DATA_DIR))
+}
 const SETTINGS_FILE: &str = "settings.yml";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +72,8 @@ pub struct Env {
     pub xdg_config_home: Option<PathBuf>,
     /// `$ESPANSO_CONFIG_DIR`, when the user set one for their espanso.
     pub espanso_config_dir: Option<PathBuf>,
+    /// Portable mode: the folder (next to the app) that holds everything xpando keeps.
+    pub portable_root: Option<PathBuf>,
 }
 
 fn var_path(name: &str) -> Option<PathBuf> {
@@ -76,6 +96,9 @@ impl Env {
             },
             xdg_config_home: var_path("XDG_CONFIG_HOME"),
             espanso_config_dir: var_path("ESPANSO_CONFIG_DIR"),
+            portable_root: std::env::current_exe()
+                .ok()
+                .and_then(|exe| exe.parent().and_then(portable_root_for)),
         }
     }
 
@@ -97,8 +120,12 @@ impl Env {
     }
 }
 
-/// The default data folder: `<config base>/xpando`.
+/// The default data folder: `<config base>/xpando`, or `xpando-data/data` next to the app in
+/// portable mode.
 pub fn default_data_dir(env: &Env) -> Result<PathBuf, String> {
+    if let Some(root) = &env.portable_root {
+        return Ok(root.join(PORTABLE_PHRASES_DIR));
+    }
     env.config_base()
         .map(|b| b.join(APP_DIR_NAME))
         .ok_or_else(|| {
@@ -195,15 +222,22 @@ pub struct DataDir {
     pub is_default: bool,
 }
 
-/// Works out the data folder from the settings. A chosen folder must be an absolute path.
+/// Works out the data folder from the settings. A chosen folder must be an absolute path; in
+/// portable mode a path inside the portable folder is kept relative to it, so the whole folder
+/// can be moved.
 pub fn resolve(env: &Env, settings: &Settings) -> Result<DataDir, String> {
     match settings.data_dir.as_deref().map(str::trim) {
         Some(chosen) if !chosen.is_empty() => {
-            let path = PathBuf::from(chosen);
+            let mut path = PathBuf::from(chosen);
             if !path.is_absolute() {
-                return Err(format!(
-                    "The data folder in the settings ({chosen}) is not a full path."
-                ));
+                match (&env.portable_root, relative_is_inside(&path)) {
+                    (Some(root), true) => path = root.join(&path),
+                    _ => {
+                        return Err(format!(
+                            "The data folder in the settings ({chosen}) is not a full path."
+                        ))
+                    }
+                }
             }
             Ok(DataDir {
                 path,
@@ -215,6 +249,26 @@ pub fn resolve(env: &Env, settings: &Settings) -> Result<DataDir, String> {
             is_default: true,
         }),
     }
+}
+
+/// A relative path that stays under the folder it is relative to (no `..`, no drive).
+fn relative_is_inside(path: &Path) -> bool {
+    use std::path::Component;
+    path.components().all(|c| matches!(c, Component::Normal(_)))
+}
+
+/// What to write in the settings for `path`: in portable mode a folder inside the portable
+/// folder is stored relative to it (so moving the folder keeps working); anything else is
+/// stored as the full path.
+fn stored_form(env: &Env, path: &Path) -> String {
+    if let Some(root) = &env.portable_root {
+        if let Ok(rel) = path.strip_prefix(root) {
+            if !rel.as_os_str().is_empty() && relative_is_inside(rel) {
+                return rel.to_string_lossy().into_owned();
+            }
+        }
+    }
+    path.to_string_lossy().into_owned()
 }
 
 /// Whether a folder can be used.
@@ -468,7 +522,8 @@ pub fn change_data_dir(
             if !check.ok {
                 return Err(check.problem.unwrap_or_default());
             }
-            (PathBuf::from(&check.path), Some(check.path))
+            let stored = stored_form(env, Path::new(&check.path));
+            (PathBuf::from(&check.path), Some(stored))
         }
         None => (default_data_dir(env)?, None),
     };
@@ -528,6 +583,7 @@ mod tests {
             home: Some(root.join("home")),
             xdg_config_home: None,
             espanso_config_dir: None,
+            portable_root: None,
         }
     }
 
@@ -990,6 +1046,108 @@ mod tests {
         assert!(!r.switched);
         assert_eq!(r.report.unwrap().failed.len(), 1);
         assert_eq!(load_settings(&settings_dir).unwrap(), Settings::default());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    fn portable_env(root: &Path) -> Env {
+        let mut e = env_in(root);
+        e.portable_root = Some(root.join("xpando-data"));
+        e
+    }
+
+    #[test]
+    fn marker_file_turns_on_portable_mode() {
+        let dir = temp_dir("marker");
+        assert_eq!(portable_root_for(&dir), None);
+        fs::write(dir.join(PORTABLE_MARKER), "").unwrap();
+        assert_eq!(portable_root_for(&dir), Some(dir.join("xpando-data")));
+        // A folder with that name is not the marker.
+        let other = temp_dir("marker-dir");
+        fs::create_dir(other.join(PORTABLE_MARKER)).unwrap();
+        assert_eq!(portable_root_for(&other), None);
+        fs::remove_dir_all(&dir).unwrap();
+        fs::remove_dir_all(&other).unwrap();
+    }
+
+    #[test]
+    fn portable_default_folder_is_next_to_the_app_not_in_appdata() {
+        let root = temp_dir("portable-default");
+        let e = portable_env(&root);
+        let d = resolve(&e, &Settings::default()).unwrap();
+        assert!(d.is_default);
+        assert_eq!(d.path, root.join("xpando-data").join("data"));
+        let info = data_info(&e, &Settings::default()).unwrap();
+        assert_eq!(Path::new(&info.path), root.join("xpando-data/data"));
+        assert!(root.join("xpando-data/data/match").is_dir());
+        // Nothing was made in the (fake) AppData folder.
+        assert!(!root.join("AppData").exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn portable_choice_inside_the_folder_is_stored_relative_and_survives_a_move() {
+        let root = temp_dir("portable-move");
+        let e = portable_env(&root);
+        let settings_dir = root.join("xpando-data").join("settings");
+        let current = PathBuf::from(data_info(&e, &Settings::default()).unwrap().path);
+        fs::write(current.join("match/base.yml"), "matches: []\n").unwrap();
+        let inside = root.join("xpando-data").join("phrases");
+        fs::create_dir_all(&inside).unwrap();
+
+        let r = change_data_dir(&e, &settings_dir, Some(&inside.to_string_lossy()), true).unwrap();
+        assert!(r.switched);
+        let s = load_settings(&settings_dir).unwrap();
+        let stored = s.data_dir.clone().unwrap();
+        assert!(!Path::new(&stored).is_absolute(), "{stored}");
+        assert_eq!(resolve(&e, &s).unwrap().path, inside);
+
+        // The whole folder is moved: the same settings now point inside the new location.
+        let moved = temp_dir("portable-moved");
+        let e2 = portable_env(&moved);
+        assert_eq!(
+            resolve(&e2, &s).unwrap().path,
+            moved.join("xpando-data").join("phrases")
+        );
+        fs::remove_dir_all(&root).unwrap();
+        fs::remove_dir_all(&moved).unwrap();
+    }
+
+    #[test]
+    fn portable_choice_outside_the_folder_stays_a_full_path() {
+        let root = temp_dir("portable-outside");
+        let e = portable_env(&root);
+        let settings_dir = root.join("settings");
+        let cloud = root.join("cloud");
+        fs::create_dir_all(&cloud).unwrap();
+        change_data_dir(&e, &settings_dir, Some(&cloud.to_string_lossy()), false).unwrap();
+        let s = load_settings(&settings_dir).unwrap();
+        assert_eq!(s.data_dir.as_deref(), Some(&*cloud.to_string_lossy()));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn relative_choices_are_refused_outside_portable_mode_and_cannot_climb_out() {
+        let root = temp_dir("portable-rel");
+        let rel = Settings {
+            data_dir: Some("phrases".into()),
+            ..Default::default()
+        };
+        // Not portable: a relative path is still an error.
+        assert!(resolve(&env_in(&root), &rel).is_err());
+        // Portable: fine, under the portable folder.
+        let e = portable_env(&root);
+        assert_eq!(
+            resolve(&e, &rel).unwrap().path,
+            root.join("xpando-data").join("phrases")
+        );
+        // But never out of it.
+        for bad in ["..", "../elsewhere", "a/../../b"] {
+            let s = Settings {
+                data_dir: Some(bad.into()),
+                ..Default::default()
+            };
+            assert!(resolve(&e, &s).is_err(), "{bad}");
+        }
         fs::remove_dir_all(&root).unwrap();
     }
 }

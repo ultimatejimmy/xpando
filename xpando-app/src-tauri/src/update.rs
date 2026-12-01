@@ -17,7 +17,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 use tauri_plugin_updater::UpdaterExt;
 use xpando_core::datadir::{self, Settings};
 use xpando_core::serde::Serialize;
@@ -35,7 +35,7 @@ const API_SECS: u64 = 30;
 static INSTALLING: AtomicBool = AtomicBool::new(false);
 
 fn settings_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path().app_config_dir().map_err(|e| e.to_string())
+    crate::portable::settings_dir(app)
 }
 
 fn now_secs() -> u64 {
@@ -240,6 +240,11 @@ pub enum InstallOutcome {
 /// Whether xpando can install an update by itself. Windows (the NSIS installer) and macOS
 /// (the app bundle) always can; on Linux only the AppImage can replace itself.
 fn can_self_update() -> bool {
+    // The portable copy has no installer to run: it sends people to the release page, where
+    // the new zip is.
+    if crate::portable::is_portable() {
+        return false;
+    }
     cfg!(windows) || cfg!(target_os = "macos") || std::env::var_os("APPIMAGE").is_some()
 }
 
@@ -384,7 +389,11 @@ fn open_release_page(url: &str) -> Result<(), String> {
     }
     #[cfg(target_os = "macos")]
     let opener = "open";
-    #[cfg(not(target_os = "macos"))]
+    // Explorer takes the address as it is; going through `cmd /c start` would let a `&` in it
+    // be read as a second command.
+    #[cfg(windows)]
+    let opener = "explorer";
+    #[cfg(not(any(target_os = "macos", windows)))]
     let opener = "xdg-open";
     Command::new(opener)
         .arg(url)
