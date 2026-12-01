@@ -7,6 +7,8 @@ mod engine;
 mod engine_run;
 mod folders;
 mod portable;
+#[cfg(windows)]
+mod portable_update;
 mod richtext;
 mod stats;
 mod update;
@@ -29,6 +31,17 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             data::repair_old_samples(&handle);
+            // A portable copy that just updated itself: delete the files it moved aside.
+            #[cfg(windows)]
+            if portable::is_portable() {
+                if let Ok(dir) = portable_update::app_dir() {
+                    std::thread::spawn(move || {
+                        // The old copy needs a moment to exit before its files can go.
+                        std::thread::sleep(std::time::Duration::from_secs(5));
+                        portable_update::clean_up(&dir);
+                    });
+                }
+            }
             if std::env::args().any(|a| a == engine_run::BACKGROUND_FLAG) {
                 // Start at sign-in: only the engine, no window.
                 std::thread::spawn(move || {

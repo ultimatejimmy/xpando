@@ -375,6 +375,22 @@ pub fn choose_installer<'a>(assets: &'a [Asset], os: Os, arch: &str) -> Option<&
     None
 }
 
+/// The Windows portable zip (`..._x64-portable.zip`). Only x64 is built; on an ARM computer it
+/// runs under emulation, like the installer.
+pub fn choose_portable_zip(assets: &[Asset]) -> Option<&Asset> {
+    assets.iter().find(|a| {
+        let n = a.name.to_ascii_lowercase();
+        n.ends_with("-portable.zip") && n.contains("x64")
+    })
+}
+
+/// Which package an update comes as: the installer of this OS, or (Windows portable copy) the zip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Package {
+    Installer,
+    PortableZip,
+}
+
 /// An update that can be installed, with everything the install step needs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Update {
@@ -404,6 +420,28 @@ pub fn pick_update(
     os: Os,
     arch: &str,
 ) -> Option<Update> {
+    pick_update_as(
+        current,
+        channel,
+        skipped,
+        releases,
+        os,
+        arch,
+        Package::Installer,
+    )
+}
+
+/// Like `pick_update`, for the given kind of package. With `PortableZip` a release counts only
+/// when it carries the portable zip (`os` is then Windows).
+pub fn pick_update_as(
+    current: &Version,
+    channel: Channel,
+    skipped: Option<&Version>,
+    releases: &[Release],
+    os: Os,
+    arch: &str,
+    package: Package,
+) -> Option<Update> {
     let mut best: Option<(Version, Update)> = None;
     for r in releases {
         if r.draft {
@@ -419,7 +457,11 @@ pub fn pick_update(
         if best.as_ref().is_some_and(|(b, _)| *b >= v) {
             continue;
         }
-        let Some(installer) = choose_installer(&r.assets, os, arch) else {
+        let chosen = match package {
+            Package::Installer => choose_installer(&r.assets, os, arch),
+            Package::PortableZip => choose_portable_zip(&r.assets),
+        };
+        let Some(installer) = chosen else {
             continue;
         };
         let Some(manifest) = r.assets.iter().find(|a| a.name == MANIFEST_FILE) else {
@@ -898,6 +940,33 @@ mod tests {
         .unwrap();
         assert!(!u.beta);
         assert!(u.installer.name.ends_with("amd64.AppImage"));
+    }
+
+    #[test]
+    fn a_portable_copy_is_offered_the_zip_not_the_installer() {
+        let mut r = release("2026.11.24", false);
+        r.assets.push(Asset {
+            name: "xpando_2026.11.24_x64-portable.zip".into(),
+            url: "https://github.com/ultimatejimmy/xpando/releases/download/2026.11.24/xpando_2026.11.24_x64-portable.zip".into(),
+            size: 12,
+        });
+        let rs = [r, release("2026.11.25", false)]; // the newer one has no zip
+        let u = pick_update_as(
+            &v("2026.11.1"),
+            Channel::Stable,
+            None,
+            &rs,
+            Os::Windows,
+            "x86_64",
+            Package::PortableZip,
+        )
+        .unwrap();
+        assert_eq!(u.version, "2026.11.24");
+        assert_eq!(u.installer.name, "xpando_2026.11.24_x64-portable.zip");
+        assert_eq!(u.manifest.name, MANIFEST_FILE);
+        // A normal install still gets the installer of the newest release.
+        let n = pick("2026.11.1", Channel::Stable, &rs);
+        assert_eq!(n.as_deref(), Some("2026.11.25"));
     }
 
     // ---- assets ----

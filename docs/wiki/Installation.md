@@ -46,7 +46,7 @@ What to know:
 * **Everything stays in the folder.** Your phrases, settings and the engine's files go in `xpando-data` next to `xpando.exe`. Nothing is written to your Windows user profile. To move to another computer or make a backup, copy the whole folder. Keep the file `xpando.portable` next to `xpando.exe`: it is what switches this mode on.
 * **Closing the window does not stop expansion.** The engine keeps running so your phrases still work. Before you move or delete the folder (or remove the USB stick), open Settings and choose **Turn off and quit**.
 * **Do not run two copies at once.** If the installed xpando (or espanso) is also running, turn one off, or both will expand your triggers.
-* **Updates are manual.** The portable copy tells you when a new version is out and opens the release page. Download the new zip and unpack it over your folder; `xpando-data` is kept.
+* **Updates work like the installed app.** The portable copy tells you when a new version is out. **Update now** downloads the signed zip, replaces the program files in your folder and restarts xpando; `xpando-data` is never touched, and a failed update changes nothing. (A copy from before this existed opens the release page once: download the zip and unpack it over your folder.)
 * **Start at sign-in** is off by default. If you turn it on, Windows remembers the folder xpando is in; turn it off before you delete the folder, and on again if you move it.
 * The same "Windows protected your PC" notice as the installer can appear (see above).
 
