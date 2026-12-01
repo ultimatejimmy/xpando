@@ -38,6 +38,11 @@ export function platformsFor(name) {
     if (intel) return ["windows-x86_64"];
     return null;
   }
+  // The Windows portable zip: the portable copy updates itself from it. The key is xpando's own
+  // (the updater plugin looks it up by name); installed copies never ask for it.
+  if (lower.endsWith("-portable.zip")) {
+    return intel && !arm ? ["windows-x86_64-portable"] : null;
+  }
   if (lower.endsWith(".app.tar.gz")) {
     if (lower.includes("universal")) return ["darwin-aarch64", "darwin-x86_64"];
     if (arm) return ["darwin-aarch64"];

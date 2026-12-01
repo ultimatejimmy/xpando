@@ -518,6 +518,7 @@
   "The trigger “{trigger}” is already used by another phrase in this file.": "Le déclencheur « {trigger} » est déjà utilisé par une autre phrase dans ce fichier.",
   "The trigger “{trigger}” is listed twice.": "Le déclencheur « {trigger} » apparaît deux fois.",
   "The type needs letters, digits, - or _ only.": "Le type ne peut contenir que des lettres, des chiffres, - ou _.",
+  "The update was installed. xpando is restarting.": "La mise à jour est installée. xpando redémarre.",
   "These files will change:": "Ces fichiers seront modifiés :",
   "These macros use a layout xpando can't edit safely, so they are left as they are. Edit them in Advanced mode or a text editor.": "Ces macros utilisent une structure qu’xpando ne peut pas modifier sans risque. Elles sont donc conservées telles quelles. Modifiez-les en mode avancé ou dans un éditeur de texte.",
   "These phrases are in the file now but not in your text:": "Ces phrases figurent actuellement dans le fichier, mais pas dans votre texte :",

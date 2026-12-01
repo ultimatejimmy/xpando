@@ -32,12 +32,13 @@ type CheckOutcome =
   | { status: "not_due" | "dev_build" | "up_to_date" }
   | { status: "available"; update: UpdateInfo };
 
-type InstallOutcome = { kind: "launched" } | { kind: "installed" } | { kind: "opened_page" };
+type InstallOutcome = { kind: "launched" } | { kind: "restarted" } | { kind: "installed" } | { kind: "opened_page" };
 
 export type InstallState =
   | { phase: "idle" }
   | { phase: "downloading" | "verifying" | "starting"; done: number; total: number }
   | { phase: "launched" }
+  | { phase: "restarted" }
   | { phase: "installed" }
   | { phase: "opened_page" }
   | { phase: "error"; message: string };
@@ -178,7 +179,7 @@ export function useUpdates(): UpdatesApi {
     setInstall({ phase: "downloading", done: 0, total: available.installer.size });
     try {
       const r = await invoke<InstallOutcome>("install_update", { version: available.version });
-      setInstall({ phase: r.kind === "launched" ? "launched" : r.kind === "installed" ? "installed" : "opened_page" });
+      setInstall({ phase: r.kind });
     } catch (e) {
       setInstall({ phase: "error", message: describe(e) });
     }
@@ -238,6 +239,9 @@ function InstallStatus({ u }: { u: UpdatesApi }) {
         )}
       </p>
     );
+  }
+  if (install.phase === "restarted") {
+    return <p role="status">{t("The update was installed. xpando is restarting.")}</p>;
   }
   if (install.phase === "launched" || install.phase === "starting") {
     return <p role="status">{t("The installer is starting. xpando will close so the update can finish.")}</p>;
