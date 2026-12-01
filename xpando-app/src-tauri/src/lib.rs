@@ -27,6 +27,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let handle = app.handle().clone();
+            data::repair_old_samples(&handle);
             if std::env::args().any(|a| a == engine_run::BACKGROUND_FLAG) {
                 // Start at sign-in: only the engine, no window.
                 std::thread::spawn(move || {

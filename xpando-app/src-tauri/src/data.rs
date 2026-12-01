@@ -470,23 +470,31 @@ fn repaired_samples(current: &str) -> Option<String> {
     (current.replace("\r\n", "\n") == broken).then(|| SAMPLES.to_string())
 }
 
+/// Called when the app starts, before the window loads (the window only asks for samples on a
+/// first run, so people who already have them would never get the repair otherwise). Rewrites the
+/// sample file only when it is exactly the old broken one, see `repaired_samples`.
+pub fn repair_old_samples(app: &AppHandle) {
+    let Ok(dir) = data_dir(app) else { return };
+    if !dir.join(SAMPLES_MARKER).exists() {
+        return;
+    }
+    let base = dir.join("match").join("base.yml");
+    if let Some(fixed) = std::fs::read_to_string(&base)
+        .ok()
+        .and_then(|text| repaired_samples(&text))
+    {
+        let _ = std::fs::write(&base, fixed);
+    }
+}
+
 /// On a first run with nothing to import, adds a few sample phrases in a sample folder (once).
 /// Returns whether it did.
 #[tauri::command]
 pub fn seed_samples(app: AppHandle) -> Result<bool, String> {
-    let dir = data_dir(&app)?;
-    if dir.join(SAMPLES_MARKER).exists() {
-        let base = dir.join("match").join("base.yml");
-        if let Some(fixed) = std::fs::read_to_string(&base)
-            .ok()
-            .and_then(|text| repaired_samples(&text))
-        {
-            let _ = std::fs::write(&base, fixed);
-        }
-    }
     if import_offer(app.clone(), false)?.is_some() {
         return Ok(false);
     }
+    let dir = data_dir(&app)?;
     if dir.join(SAMPLES_MARKER).exists() || datadir::has_data(&dir) {
         return Ok(false);
     }
