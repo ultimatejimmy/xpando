@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, MoveRight, Undo2, X } from "lucide-react";
 import { AppPicker } from "./AppPicker";
 import { t } from "./translations/useTranslation";
+import { useAppDetection } from "./EnginePanels";
 import { CONFLICT_PREFIX, ChangeList, Dialog, Problem, errorText, useDialog, type Change, type FolderInfo } from "./FolderManager";
 import { allAppsFolders, rememberOrigin, returnFolder, worksIn, worksInLabel, type Origins } from "./worksInLogic";
 
@@ -106,6 +107,7 @@ export function WorksIn({
   pinFolder?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const detection = useAppDetection().state;
   const info = infos[folder.file];
   const current = worksIn(info);
   const label = info ? worksInLabel(current) : "…";
@@ -159,6 +161,9 @@ export function WorksIn({
             { name: folder.name },
           )}
         </p>
+      )}
+      {current.kind === "apps" && detection?.applicable && !detection.on && (
+        <p className="wi-note">{t("This desktop only tells xpando which app you are in when App detection is on. Turn it on in Settings, or this phrase will not expand.")}</p>
       )}
       {current.kind === "nowhere" && (
         <p className="wi-note">{t("No setting loads the folder “{name}”, so this phrase does not expand.", { name: folder.name })}</p>

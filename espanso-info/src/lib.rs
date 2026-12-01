@@ -84,6 +84,11 @@ pub fn get_provider() -> Result<Box<dyn AppInfoProvider>> {
                 info!("using WaylandNiriAppInfoProvider");
                 return Ok(Box::new(wayland::WaylandNiriAppInfoProvider::new()));
             }
+            // Ubuntu reports "ubuntu:gnome". The focused window comes from xpando's GNOME Shell extension.
+            desktop if desktop.contains("gnome") => {
+                info!("using WaylandGnomeAppInfoProvider");
+                return Ok(Box::new(wayland::WaylandGnomeAppInfoProvider::new()));
+            }
             "kde" => {
                 if Command::new("kdotool")
                     .arg("getactivewindow")

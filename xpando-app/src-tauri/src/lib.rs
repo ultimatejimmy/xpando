@@ -1,4 +1,5 @@
 mod advanced;
+mod appdetect;
 mod apps;
 mod data;
 mod edit;
@@ -65,6 +66,8 @@ pub fn run() {
             engine_run::engine_start,
             engine_run::engine_stop,
             engine_run::engine_grant_permission,
+            appdetect::app_detection_state,
+            appdetect::app_detection_enable,
             engine_run::engine_restart,
             engine_run::engine_set_at_login,
             engine_run::search_shortcut_get,

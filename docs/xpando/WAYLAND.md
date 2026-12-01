@@ -1,6 +1,7 @@
 # Wayland support: scope
 
-Status: scoped, not started. Decisions below were made on 2026-12-01. Nothing here is built yet.
+Status: phase 1 (the Wayland engine in the .deb) and the GNOME extension (phase 2) are built; see
+"What is built" at the end. Decisions below were made on 2026-12-01.
 
 ## Why
 
@@ -97,3 +98,31 @@ the existing note for such folders must also warn on these desktops.
    with their helper programs).
 2. GNOME extension and provider, tested on the GNOME 42 VM and on a newer GNOME.
 3. Messages for desktops without detection; beta; then stable.
+
+## What is built
+
+**Phase 1** (the second engine, the `.deb`, the permission and the Allow button): see
+[ENGINE.md](ENGINE.md), "Linux: the Wayland engine". Tested on an Ubuntu 22.04 VM (GNOME,
+Wayland): install, permission, Allow button and typing.
+
+**Phase 2: the GNOME extension.**
+
+- `xpando-app/src-tauri/gnome-extension/legacy` (GNOME Shell 42 to 44, uuid
+  `xpando-focus-legacy@xpando.app`) and `.../esm` (GNOME Shell 45 to 48, uuid
+  `xpando-focus@xpando.app`): the two extension formats are not compatible, so there are two. Each
+  writes `{"class", "title", "pid"}` of the focused window to
+  `$XDG_RUNTIME_DIR/xpando/focused-window.json` when the focus or the title changes, and removes the
+  file when it is turned off. The folder is private to the user. Window titles can contain private
+  text; the file never leaves the computer.
+- The engine's GNOME provider (`espanso-info/src/wayland`) reads that file and turns the process
+  id into the executable path. With no file it reports no app.
+- The `.deb` installs both extensions in `/usr/share/gnome-shell/extensions`. The app
+  (`appdetect.rs`) picks the one for the running GNOME, and Settings shows **App detection** with a
+  **Turn on** button (`gnome-extensions enable`). GNOME on Wayland finds a new extension only at
+  login, so the first time after installing the user must log out and in once; the row says so. The
+  "Works in" note warns when a phrase is limited to apps and App detection is off.
+- Tested on GNOME 42 (the legacy extension): enabling, class, title and pid for several apps and
+  the empty value when nothing has the focus. **Not tested:** the GNOME 45+ extension (no such
+  machine yet), the Turn on button, and filters expanding in a real app.
+- New GNOME releases: add the number to `shell-version` in the matching `metadata.json` after
+  trying it, and to `extension_for` in `appdetect.rs`.
