@@ -7,6 +7,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -236,6 +237,54 @@ fn stop(app: &AppHandle) -> Result<(), String> {
     Err("The engine did not stop.".to_string())
 }
 
+/// How many of the app's own stop/start/restart operations are running. While any is, the engine
+/// being down is expected and the watcher below leaves it alone.
+static OWN_CHANGES: AtomicUsize = AtomicUsize::new(0);
+
+struct OwnChange;
+
+impl OwnChange {
+    fn begin() -> Self {
+        OWN_CHANGES.fetch_add(1, Ordering::SeqCst);
+        OwnChange
+    }
+}
+
+impl Drop for OwnChange {
+    fn drop(&mut self) {
+        OWN_CHANGES.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Quits the app when the engine goes away without the app asking for it, for example when the
+/// user chooses Exit in the engine's tray menu. The window is only a view of the engine, so it
+/// should not stay open once the engine is gone. Turning the engine off from the app (which is
+/// remembered) keeps the window open, as does the app's own restart.
+pub fn watch_engine(app: &AppHandle) {
+    let mut seen_running = false;
+    let mut down_polls = 0;
+    loop {
+        std::thread::sleep(Duration::from_secs(2));
+        if OWN_CHANGES.load(Ordering::SeqCst) > 0 {
+            down_polls = 0;
+            continue;
+        }
+        if is_running(app) {
+            seen_running = true;
+            down_polls = 0;
+        } else if seen_running && !stopped_by_user(app) {
+            // Two misses in a row, so one slow status check never closes the window.
+            down_polls += 1;
+            if down_polls >= 2 && OWN_CHANGES.load(Ordering::SeqCst) == 0 {
+                app.exit(0);
+                return;
+            }
+        } else {
+            down_polls = 0;
+        }
+    }
+}
+
 /// Called when the app opens: starts the engine unless the user stopped it on purpose.
 pub fn start_if_wanted(app: &AppHandle) {
     if stopped_by_user(app) {
@@ -403,6 +452,7 @@ pub async fn engine_run_state(app: AppHandle) -> EngineRun {
 #[tauri::command]
 pub async fn engine_start(app: AppHandle) -> Result<EngineRun, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _busy = OwnChange::begin();
         set_stopped_by_user(&app, false);
         let result = start(&app);
         match result {
@@ -419,6 +469,7 @@ pub async fn engine_start(app: AppHandle) -> Result<EngineRun, String> {
 #[tauri::command]
 pub async fn engine_grant_permission(app: AppHandle) -> Result<EngineRun, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _busy = OwnChange::begin();
         let engine = wayland_engine_path()
             .ok_or_else(|| "This install has no Wayland engine to give permission to.".to_string())?;
         let pkexec = system_tool("pkexec")
@@ -451,6 +502,7 @@ pub async fn engine_grant_permission(app: AppHandle) -> Result<EngineRun, String
 #[tauri::command]
 pub async fn engine_stop(app: AppHandle) -> Result<EngineRun, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _busy = OwnChange::begin();
         set_stopped_by_user(&app, true);
         let result = stop(&app);
         match result {
@@ -468,6 +520,7 @@ pub async fn engine_stop(app: AppHandle) -> Result<EngineRun, String> {
 #[tauri::command]
 pub async fn engine_quit(app: AppHandle) -> Result<(), String> {
     let handle = app.clone();
+    let _busy = OwnChange::begin();
     tauri::async_runtime::spawn_blocking(move || stop(&handle))
         .await
         .map_err(|e| e.to_string())??;
@@ -478,6 +531,7 @@ pub async fn engine_quit(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub async fn engine_restart(app: AppHandle) -> Result<EngineRun, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _busy = OwnChange::begin();
         set_stopped_by_user(&app, false);
         let result = stop(&app).and_then(|()| start(&app));
         match result {
@@ -524,6 +578,7 @@ pub async fn search_shortcut_set(app: AppHandle, value: String) -> Result<String
         if new_text != text {
             fs::write(&path, new_text)
                 .map_err(|e| format!("Could not save {}: {e}", path.display()))?;
+            let _busy = OwnChange::begin();
             if is_running(&app) {
                 stop(&app)?;
                 start(&app)?;

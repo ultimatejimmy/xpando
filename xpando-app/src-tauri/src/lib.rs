@@ -49,7 +49,10 @@ pub fn run() {
                     window.build()?;
                 }
                 std::thread::spawn(|| appdetect::enable_if_needed(10));
-                std::thread::spawn(move || engine_run::start_if_wanted(&handle));
+                std::thread::spawn(move || {
+                    engine_run::start_if_wanted(&handle);
+                    engine_run::watch_engine(&handle);
+                });
             }
             Ok(())
         })

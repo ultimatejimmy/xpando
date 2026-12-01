@@ -55,9 +55,14 @@ export function formatDuration(seconds: number): string {
 }
 
 // Built per call so they follow the language chosen in Settings.
+// Whole dollars, except under $10 where the cents matter ("$0.25", not "$0").
 const money = {
   format: (n: number) =>
-    new Intl.NumberFormat(locale(), { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n),
+    new Intl.NumberFormat(locale(), {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: n < 10 ? 2 : 0,
+    }).format(n),
 };
 const count = { format: (n: number) => new Intl.NumberFormat(locale()).format(n) };
 
