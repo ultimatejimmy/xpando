@@ -518,7 +518,31 @@ fn curl_path() -> Option<PathBuf> {
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
-        Some(PathBuf::from("curl"))
+        // Linux: a stock desktop install often has no curl, so check that it is there (fixed
+        // places first, then the search path) instead of failing later with "No such file".
+        ["/usr/bin/curl", "/bin/curl", "/usr/local/bin/curl"]
+            .iter()
+            .map(PathBuf::from)
+            .find(|p| p.is_file())
+            .or_else(|| find_in_path("curl"))
+    }
+}
+
+/// The first regular file called `name` in a folder of the search path.
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn find_in_path(name: &str) -> Option<PathBuf> {
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join(name))
+        .find(|p| p.is_file())
+}
+
+/// What to tell the user when `curl` is missing.
+fn curl_missing_message() -> String {
+    if cfg!(target_os = "linux") {
+        "xpando needs the curl program to check for updates, and it was not found. Install it (on Ubuntu or Debian: sudo apt install curl) and try again.".into()
+    } else {
+        "xpando needs the curl program to check for updates, and it was not found.".into()
     }
 }
 
@@ -562,9 +586,7 @@ fn request_once(
             .env("XPANDO_UA", USER_AGENT);
         false
     } else {
-        return Err(
-            "xpando needs the curl program to check for updates, and it was not found.".into(),
-        );
+        return Err(curl_missing_message());
     };
     quiet(&mut cmd);
     let mut child = cmd

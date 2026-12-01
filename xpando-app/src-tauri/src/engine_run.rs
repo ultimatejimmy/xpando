@@ -32,6 +32,25 @@ pub struct EngineRun {
     pub at_login: bool,
     /// Why it is not running, in plain words, when that is known.
     pub problem: Option<String>,
+    /// The desktop session is Wayland, where the engine (an X11 build) cannot see typing.
+    pub wayland: bool,
+}
+
+/// Whether the session is Wayland. `XDG_SESSION_TYPE` decides; when it is not set, a
+/// `WAYLAND_DISPLAY` does. Only Linux has this problem.
+fn is_wayland(session_type: Option<&str>, wayland_display: Option<&str>) -> bool {
+    match session_type.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(s) => s.eq_ignore_ascii_case("wayland"),
+        None => wayland_display.is_some_and(|d| !d.trim().is_empty()),
+    }
+}
+
+fn wayland_session() -> bool {
+    cfg!(target_os = "linux")
+        && is_wayland(
+            std::env::var("XDG_SESSION_TYPE").ok().as_deref(),
+            std::env::var("WAYLAND_DISPLAY").ok().as_deref(),
+        )
 }
 
 pub fn runtime_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -298,6 +317,7 @@ fn snapshot(app: &AppHandle, problem: Option<String>) -> EngineRun {
         stopped_by_user: stopped_by_user(app),
         at_login: at_login(),
         problem,
+        wayland: wayland_session(),
     }
 }
 
@@ -313,6 +333,7 @@ pub async fn engine_run_state(app: AppHandle) -> EngineRun {
         stopped_by_user: false,
         at_login: false,
         problem: Some("Could not check the engine.".into()),
+        wayland: wayland_session(),
     })
 }
 
@@ -409,5 +430,19 @@ mod tests {
     #[test]
     fn background_flag_is_a_plain_switch() {
         assert!(super::BACKGROUND_FLAG.starts_with("--"));
+    }
+
+    #[test]
+    fn wayland_is_told_by_the_session_type_then_the_display() {
+        use super::is_wayland;
+        assert!(is_wayland(Some("wayland"), None));
+        assert!(is_wayland(Some("Wayland"), Some(":0")));
+        assert!(!is_wayland(Some("x11"), Some("wayland-0")));
+        assert!(!is_wayland(Some("tty"), None));
+        // No session type: a Wayland display is the only hint.
+        assert!(is_wayland(None, Some("wayland-0")));
+        assert!(is_wayland(Some("  "), Some("wayland-0")));
+        assert!(!is_wayland(None, None));
+        assert!(!is_wayland(None, Some("")));
     }
 }

@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
 import { SettingsGroup, SettingsRow, SwitchRow } from "./SettingsParts";
 import { t } from "./translations/useTranslation";
 import "./engine.css";
@@ -157,6 +157,36 @@ export interface EngineRun {
   stopped_by_user: boolean;
   at_login: boolean;
   problem: string | null;
+  /** The desktop session is Wayland, where the engine cannot see typing. */
+  wayland: boolean;
+}
+
+/** Shown on a Linux Wayland session: the engine is an X11 build and cannot see typing there. */
+export function WaylandBanner() {
+  const [wayland, setWayland] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    invoke<EngineRun>("engine_run_state")
+      .then((r) => setWayland(r.wayland))
+      .catch(() => setWayland(false));
+  }, []);
+  if (!wayland || hidden) return null;
+  return (
+    <div className="df-banner df-banner-warn" role="alert">
+      <AlertTriangle size={18} aria-hidden="true" />
+      <div className="df-banner-body">
+        <strong>{t("Phrases cannot expand in a Wayland session.")}</strong>
+        <p>
+          {t(
+            "xpando can only watch your typing in an X11 session. Log out, choose an X11 session from the menu on the login screen (on Ubuntu: the gear icon, then Ubuntu on Xorg), and sign in again.",
+          )}
+        </p>
+      </div>
+      <button type="button" className="btn btn-icon" aria-label={t("Hide this message")} onClick={() => setHidden(true)}>
+        <X size={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
 }
 
 /** The key name the engine uses for a pressed key, or null for keys it cannot take. */
