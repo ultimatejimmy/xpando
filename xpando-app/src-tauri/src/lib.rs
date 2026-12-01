@@ -32,6 +32,8 @@ pub fn run() {
                 // Start at sign-in: only the engine, no window.
                 std::thread::spawn(move || {
                     engine_run::start_if_wanted(&handle);
+                    // Only a couple of tries: this process quits as soon as the engine is up.
+                    appdetect::enable_if_needed(2);
                     handle.exit(0);
                 });
             } else {
@@ -40,6 +42,7 @@ pub fn run() {
                 if let Some(cfg) = app.config().app.windows.first() {
                     tauri::WebviewWindowBuilder::from_config(app.handle(), cfg)?.build()?;
                 }
+                std::thread::spawn(|| appdetect::enable_if_needed(10));
                 std::thread::spawn(move || engine_run::start_if_wanted(&handle));
             }
             Ok(())

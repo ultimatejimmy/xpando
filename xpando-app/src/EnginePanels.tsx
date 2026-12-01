@@ -248,9 +248,15 @@ export function useAppDetection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    invoke<AppDetection>("app_detection_state")
-      .then(setState)
-      .catch(() => setState(null));
+    const refresh = () =>
+      invoke<AppDetection>("app_detection_state")
+        .then(setState)
+        .catch(() => setState(null));
+    void refresh();
+    // The app turns the extension on by itself a moment after it starts, so look again when the
+    // window comes back into view.
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
   }, []);
 
   async function enable() {

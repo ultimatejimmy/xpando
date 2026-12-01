@@ -144,6 +144,27 @@ fn enableable() -> Result<&'static str, String> {
     extension_for(major).ok_or_else(|| "This GNOME version is not supported yet.".to_string())
 }
 
+/// Turns the extension on by itself, so nobody has to find the button. Called from a background
+/// thread when the app starts. GNOME may still be loading its extensions right after sign-in, so
+/// up to `tries` attempts are made, three seconds apart. Does nothing off GNOME Wayland, when the
+/// extension is not installed, when GNOME does not know it yet (that needs a new login) or when it
+/// is already on.
+pub fn enable_if_needed(tries: u32) {
+    for _ in 0..tries {
+        let state = current();
+        if !state.applicable || state.problem.is_some() || !state.installed || state.on {
+            return;
+        }
+        if state.known {
+            if let Ok(uuid) = enableable() {
+                let _ = run("gnome-extensions", &["enable", uuid]);
+            }
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(3));
+    }
+}
+
 #[tauri::command]
 pub async fn app_detection_state() -> AppDetection {
     tauri::async_runtime::spawn_blocking(current)
