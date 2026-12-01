@@ -26,6 +26,8 @@ test("platform keys follow the updater's {os}-{arch} naming", () => {
   assert.deepEqual(platformsFor("xpando_1_amd64.AppImage"), ["linux-x86_64"]);
   assert.deepEqual(platformsFor("xpando_1_aarch64.AppImage"), ["linux-aarch64"]);
   assert.deepEqual(platformsFor("xpando_1_amd64.deb"), ["linux-x86_64-deb"]);
+  assert.deepEqual(platformsFor("xpando_1_x64-portable.zip"), ["windows-x86_64-portable"]);
+  assert.equal(platformsFor("xpando_1_arm64-portable.zip"), null);
   for (const other of ["SHA256SUMS.txt", "xpando_1_universal.dmg", "latest.json", "x.exe.sig", "xpando_1_x64_en-US.msi"]) {
     assert.equal(platformsFor(other), null, other);
   }

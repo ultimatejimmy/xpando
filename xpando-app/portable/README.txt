@@ -20,8 +20,11 @@ Good to know
     both will expand your triggers.
   - "Start when I sign in" adds an entry to Windows' sign-in list that points at this
     folder. Turn it off before you delete the folder, and turn it on again if you move it.
-  - xpando does not update itself in this version. It tells you when a new one is out; download
-    the new zip and unpack it over this folder (xpando-data is kept).
+  - xpando tells you when a new version is out. "Update now" downloads it, checks its
+    signature, replaces the program files in this folder and restarts xpando. xpando-data
+    is never touched. (The first time after an update, files ending in .old are left
+    next to xpando.exe; xpando deletes them on its own.) If an update cannot be applied,
+    nothing is changed; you can also unpack the new zip over this folder yourself.
   - Windows may show "Windows protected your PC" the first time: the app is not code-signed
     yet. Choose More info, then Run anyway.
 

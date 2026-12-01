@@ -38,9 +38,12 @@ Every release also carries `xpando_<version>_x64-portable.zip`, made in the Wind
 `release.yml` from the same `xpando.exe` and `xpando-engine.exe` as the installer plus an empty
 `xpando.portable` file. That file turns on portable mode (`xpando-app/src-tauri/src/portable.rs`,
 `xpando_core::datadir`): settings, phrases, the engine's files and the web view cache all go in
-`xpando-data` next to the app. The zip is unsigned and is not listed in `latest.json`; the portable
-copy never installs updates itself, it opens the release page. It is covered by `SHA256SUMS.txt`
-like every other file.
+`xpando-data` next to the app. The zip is signed with the updater key (the "Sign the portable zip"
+step) and listed in `latest.json` as `windows-x86_64-portable`. The portable copy updates itself
+from it: it checks the signature, moves its program files aside as `.old`, puts the new ones in
+and restarts (`portable_update.rs`); a failed update puts everything back, and `xpando-data` is
+never touched. A release without that entry (before this existed) makes the portable copy open
+the release page instead. The zip is also covered by `SHA256SUMS.txt`.
 
 ## Matching the version to the build tools (decided; internal only)
 

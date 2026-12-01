@@ -157,7 +157,7 @@ jobs:
           ls -l staged
       # The portable copy: the same app and engine as the installer, as a zip to unpack. The
       # `xpando.portable` file next to the app switches on portable mode (see portable.rs). It is
-      # not an update package: it has no signature and is not listed in latest.json.
+      # also an update package: it is signed in the next step.
       - name: Build the portable zip
         if: runner.os == 'Windows'
         run: |
@@ -175,6 +175,19 @@ jobs:
           for f in xpando.exe xpando-engine.exe xpando.portable README.txt; do
             echo "$listing" | grep -qF "$f" || { echo "$f is missing from the portable zip" >&2; exit 1; }
           done
+      # The portable copy updates itself from this zip, so it is signed like the installer and
+      # listed in latest.json as `windows-x86_64-portable`. Only the signing tool runs here (the
+      # CLI installed by `npm ci` above; nothing is installed in this step).
+      - name: Sign the portable zip
+        if: runner.os == 'Windows'
+        working-directory: xpando-app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          zip="../staged/xpando_${VERSION}_x64-portable.zip"
+          npx --no-install tauri signer sign "$zip"
+          test -s "${zip}.sig" || { echo "the portable zip was not signed" >&2; exit 1; }
       # A .deb that does not start on a clean system is worse than none, so a failing one is
       # dropped from the release (the AppImage is unaffected) and the failure is shown as an error.
       - name: Check the .deb on clean Ubuntu and Debian systems
