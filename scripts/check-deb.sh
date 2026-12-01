@@ -15,10 +15,17 @@ fi
 inner='
 set -u
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq >/dev/null || exit 10
-apt-get install -y --no-install-recommends /pkg.deb > /tmp/apt.log 2>&1 || { tail -40 /tmp/apt.log; exit 11; }
+apt-get -o Acquire::Retries=5 update -qq >/dev/null 2>&1
+# The Ubuntu project mirrors are sometimes unreachable from CI; the Azure mirror next to the runners is not.
+if ! apt-cache policy libcap2-bin | grep -q "Candidate: [0-9]"; then
+  echo "package lists are empty; trying the Azure mirror"
+  sed -E -i "s#http://(archive|security)[.]ubuntu[.]com#http://azure.archive.ubuntu.com#g" /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null
+  apt-get -o Acquire::Retries=5 update -qq >/dev/null 2>&1
+fi
+apt-cache policy libcap2-bin | grep -q "Candidate: [0-9]" || { echo "no package lists"; exit 10; }
+apt-get -o Acquire::Retries=5 install -y --no-install-recommends /pkg.deb > /tmp/apt.log 2>&1 || { tail -40 /tmp/apt.log; exit 11; }
 status=0
-for bin in /usr/bin/xpando-engine /usr/bin/xpando-app; do
+for bin in /usr/bin/xpando-engine /usr/bin/xpando-engine-wayland /usr/bin/xpando-app; do
   if ldd "$bin" | grep "not found"; then
     echo "$bin has missing libraries (above)"
     status=12
@@ -26,6 +33,9 @@ for bin in /usr/bin/xpando-engine /usr/bin/xpando-app; do
 done
 ldd /usr/bin/xpando-engine | grep -q "lib/xpando/libwx_" || { echo "engine does not use the bundled wxWidgets"; status=13; }
 /usr/bin/xpando-engine --version || status=14
+ldd /usr/bin/xpando-engine-wayland | grep -q "lib/xpando/libwx_" || { echo "Wayland engine does not use the bundled wxWidgets"; status=15; }
+/usr/bin/xpando-engine-wayland --version || status=16
+getcap /usr/bin/xpando-engine-wayland | grep -q cap_dac_override || { echo "Wayland engine has no cap_dac_override permission"; status=17; }
 exit $status
 '
 

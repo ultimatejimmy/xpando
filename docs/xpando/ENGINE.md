@@ -105,3 +105,22 @@ rewritten, to `type: set_clipboard` with `text: "{{name}}"`. Anything that does 
 exactly (extra commands, other settings such as `ignore_error`, a name that is not an earlier
 macro) is never offered, and nothing is converted automatically. The file hash is checked on
 write, so a file edited meanwhile is refused. The result only works with the xpando engine.
+
+### Linux: the Wayland engine
+
+On Wayland the X11 engine cannot see typing, and the `wayland` feature of the engine drops X11
+entirely, so the Linux build makes **two engines**: `xpando-engine` (X11) and
+`xpando-engine-wayland` (`scripts/build-engine.sh`). Both are installed in `/usr/bin` by the
+`.deb` (the AppImage keeps only the X11 one for now, and shows the Wayland banner). The Linux-only
+packaging lives in `xpando-app/src-tauri/tauri.release.linux.conf.json`, which CI adds on top of
+`tauri.release.conf.json` with a second `--config`; Windows and macOS builds do not use it.
+
+- The app chooses the Wayland engine when the session is Wayland (`engine_run.rs`).
+- The Wayland engine reads `/dev/input` and types through `uinput`, which Linux allows only with
+  the file capability `cap_dac_override`. `linux/postinst.sh` sets it when the `.deb` is installed
+  or upgraded; if it is missing the app shows an **Allow** button that sets it through `pkexec`
+  and restarts the engine.
+- The `.deb` also depends on `wl-clipboard` (the engine's clipboard) and `libcap2-bin`.
+- `scripts/check-deb.sh` checks both engines and the capability on clean systems.
+- Per-app filters need the desktop's help (KDE: `kdotool`, wlroots: `wlrctl`, Niri; GNOME needs an
+  extension that is not written yet); see [WAYLAND.md](WAYLAND.md) on the scope branch.

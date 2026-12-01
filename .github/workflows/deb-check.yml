@@ -12,6 +12,9 @@ on:
       - "scripts/stage-linux-libs.sh"
       - "scripts/build-engine.sh"
       - "xpando-app/src-tauri/tauri.release.conf.json"
+      - "xpando-app/src-tauri/tauri.release.linux.conf.json"
+      - "xpando-app/src-tauri/linux/**"
+      - "xpando-app/src-tauri/src/engine_run.rs"
       - "xpando-app/src-tauri/tauri.conf.json"
   workflow_dispatch:
 
@@ -66,11 +69,9 @@ jobs:
         run: |
           node -e '
             const fs = require("fs");
-            const c = JSON.parse(fs.readFileSync("src-tauri/tauri.release.conf.json", "utf8"));
-            c.bundle.createUpdaterArtifacts = false;
-            fs.writeFileSync("src-tauri/tauri.deb-check.conf.json", JSON.stringify(c, null, 2));
+            fs.writeFileSync("src-tauri/tauri.deb-check.conf.json", JSON.stringify({ bundle: { createUpdaterArtifacts: false } }));
           '
-          npx tauri build --ci --config src-tauri/tauri.deb-check.conf.json --bundles appimage,deb -- --locked
+          npx tauri build --ci --config src-tauri/tauri.release.conf.json --config src-tauri/tauri.release.linux.conf.json --config src-tauri/tauri.deb-check.conf.json --bundles appimage,deb -- --locked
       - name: Collect the packages
         run: |
           mkdir out

@@ -64,6 +64,7 @@ pub fn run() {
             engine_run::engine_run_state,
             engine_run::engine_start,
             engine_run::engine_stop,
+            engine_run::engine_grant_permission,
             engine_run::engine_restart,
             engine_run::engine_set_at_login,
             engine_run::search_shortcut_get,
