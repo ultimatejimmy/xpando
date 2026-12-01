@@ -81,6 +81,8 @@ impl<'a> DefaultProcessor<'a> {
         notification_manager: &'a dyn NotificationManager,
         alt_code_synth_enabled_provider: &'a dyn AltCodeSynthEnabledProvider,
     ) -> Self {
+        let stats_middleware = StatsMiddleware::new();
+        let stats_chars_tap = stats_middleware.chars_tap();
         Self {
             event_queue: VecDeque::new(),
             middleware: vec![
@@ -107,8 +109,9 @@ impl<'a> DefaultProcessor<'a> {
                 Box::new(CauseCompensateMiddleware::new()),
                 Box::new(ConfigMiddleware::new(config_path_provider)),
                 Box::new(MultiplexMiddleware::new(multiplexer)),
-                Box::new(StatsMiddleware::new()),
+                Box::new(stats_middleware),
                 Box::new(RenderMiddleware::new(renderer)),
+                Box::new(stats_chars_tap),
                 Box::new(ImageResolverMiddleware::new(path_provider)),
                 Box::new(CursorHintMiddleware::new()),
                 Box::new(ExitMiddleware::new()),
