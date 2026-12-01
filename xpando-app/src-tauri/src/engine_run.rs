@@ -67,7 +67,7 @@ fn wayland_engine_path() -> Option<PathBuf> {
 
 /// A system tool by full path in the usual places, so a program of the same name in the
 /// current folder is never run.
-fn system_tool(name: &str) -> Option<PathBuf> {
+pub(crate) fn system_tool(name: &str) -> Option<PathBuf> {
     ["/usr/sbin", "/sbin", "/usr/bin", "/bin"]
         .iter()
         .map(|dir| Path::new(dir).join(name))
@@ -89,7 +89,7 @@ fn has_wayland_permission(engine: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn wayland_session() -> bool {
+pub(crate) fn wayland_session() -> bool {
     cfg!(target_os = "linux")
         && is_wayland(
             std::env::var("XDG_SESSION_TYPE").ok().as_deref(),

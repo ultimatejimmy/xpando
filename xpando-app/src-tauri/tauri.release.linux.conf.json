@@ -33,7 +33,9 @@
           "liblzma5"
         ],
         "files": {
-          "/usr/lib/xpando": "linux-libs"
+          "/usr/lib/xpando": "linux-libs",
+          "/usr/share/gnome-shell/extensions/xpando-focus-legacy@xpando.app": "gnome-extension/legacy",
+          "/usr/share/gnome-shell/extensions/xpando-focus@xpando.app": "gnome-extension/esm"
         },
         "postInstallScript": "linux/postinst.sh"
       }

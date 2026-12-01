@@ -36,6 +36,10 @@ ldd /usr/bin/xpando-engine | grep -q "lib/xpando/libwx_" || { echo "engine does 
 ldd /usr/bin/xpando-engine-wayland | grep -q "lib/xpando/libwx_" || { echo "Wayland engine does not use the bundled wxWidgets"; status=15; }
 /usr/bin/xpando-engine-wayland --version || status=16
 getcap /usr/bin/xpando-engine-wayland | grep -q cap_dac_override || { echo "Wayland engine has no cap_dac_override permission"; status=17; }
+for ext in xpando-focus-legacy xpando-focus; do
+  dir=/usr/share/gnome-shell/extensions/$ext@xpando.app
+  { [ -f "$dir/extension.js" ] && grep -q "\"uuid\": \"$ext@xpando.app\"" "$dir/metadata.json"; } || { echo "GNOME extension $ext is missing or its metadata is wrong"; status=18; }
+done
 exit $status
 '
 

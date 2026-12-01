@@ -1,4 +1,5 @@
 mod advanced;
+mod appdetect;
 mod apps;
 mod data;
 mod edit;
@@ -29,6 +30,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let handle = app.handle().clone();
+            data::repair_old_samples(&handle);
             // A portable copy that just updated itself: delete the files it moved aside.
             #[cfg(windows)]
             if portable::is_portable() {
@@ -44,6 +46,8 @@ pub fn run() {
                 // Start at sign-in: only the engine, no window.
                 std::thread::spawn(move || {
                     engine_run::start_if_wanted(&handle);
+                    // Only a couple of tries: this process quits as soon as the engine is up.
+                    appdetect::enable_if_needed(2);
                     handle.exit(0);
                 });
             } else {
@@ -57,6 +61,7 @@ pub fn run() {
                     }
                     window.build()?;
                 }
+                std::thread::spawn(|| appdetect::enable_if_needed(10));
                 std::thread::spawn(move || {
                     engine_run::start_if_wanted(&handle);
                     engine_run::watch_engine(&handle);
@@ -87,6 +92,8 @@ pub fn run() {
             engine_run::engine_start,
             engine_run::engine_stop,
             engine_run::engine_grant_permission,
+            appdetect::app_detection_state,
+            appdetect::app_detection_enable,
             engine_run::engine_restart,
             engine_run::engine_quit,
             engine_run::engine_set_at_login,

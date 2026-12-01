@@ -234,6 +234,68 @@ export function WaylandBanner() {
   );
 }
 
+export interface AppDetection {
+  /** A GNOME Wayland session, where per-app phrases need xpando's GNOME extension. */
+  applicable: boolean;
+  on: boolean;
+  /** The running GNOME knows the extension (it needs a new login after it is installed). */
+  known: boolean;
+  installed: boolean;
+  problem: string | null;
+}
+
+/** Whether xpando can tell which app has the focus on GNOME with Wayland, and a way to turn it on. */
+export function useAppDetection() {
+  const [state, setState] = useState<AppDetection | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const refresh = () =>
+      invoke<AppDetection>("app_detection_state")
+        .then(setState)
+        .catch(() => setState(null));
+    void refresh();
+    // The app turns the extension on by itself a moment after it starts, so look again when the
+    // window comes back into view.
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
+
+  async function enable() {
+    setBusy(true);
+    setError(null);
+    try {
+      setState(await invoke<AppDetection>("app_detection_enable"));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { state, busy, error, enable };
+}
+
+function AppDetectionRow() {
+  const { state, busy, error, enable } = useAppDetection();
+  if (!state?.applicable) return null;
+  let help: string;
+  if (state.problem) help = state.problem;
+  else if (state.on) help = t("On. Phrases limited to some apps can tell which app you are in.");
+  else if (state.known) help = t("Off. Phrases limited to some apps cannot work until you turn it on.");
+  else if (state.installed) help = t("Installed. Log out and back in once to finish setting it up.");
+  else help = t("Not installed. It comes with the .deb package.");
+  return (
+    <SettingsRow title={t("App detection")} help={help} below={error && <p className="fm-problem" role="alert">{error}</p>}>
+      {!state.problem && state.known && !state.on && (
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void enable()}>
+          {t("Turn on")}
+        </button>
+      )}
+    </SettingsRow>
+  );
+}
+
 /** The key name the engine uses for a pressed key, or null for keys it cannot take. */
 function engineKey(e: KeyboardEvent): string | null {
   const c = e.code;
@@ -414,6 +476,7 @@ export function ExpansionSection() {
         onChange={(on) => void act("engine_set_at_login", { on })}
       />
       <SearchShortcutRow />
+      <AppDetectionRow />
       {run.portable && (
         <SettingsRow
           title={t("Portable copy")}
