@@ -10,7 +10,7 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use xpando_core::engine::EngineKind;
 use xpando_core::serde::Serialize;
 use xpando_core::shortcut;
@@ -30,6 +30,8 @@ pub struct EngineRun {
     pub stopped_by_user: bool,
     /// Whether the engine starts when the user signs in.
     pub at_login: bool,
+    /// This is the portable copy (unpacked from a zip), which keeps everything in its own folder.
+    pub portable: bool,
     /// Why it is not running, in plain words, when that is known.
     pub problem: Option<String>,
     /// The desktop session is Wayland.
@@ -95,11 +97,7 @@ pub(crate) fn wayland_session() -> bool {
 }
 
 pub fn runtime_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| format!("Could not find a place for the engine's files: {e}"))?
-        .join("engine");
+    let dir = crate::portable::local_dir(app)?.join("engine");
     fs::create_dir_all(&dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
     Ok(dir)
 }
@@ -111,11 +109,7 @@ pub fn stats_dir(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn stopped_flag(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|e| format!("Could not find the settings folder: {e}"))?;
-    Ok(dir.join("engine-stopped"))
+    Ok(crate::portable::settings_dir(app)?.join("engine-stopped"))
 }
 
 fn stopped_by_user(app: &AppHandle) -> bool {
@@ -249,7 +243,8 @@ pub fn start_if_wanted(app: &AppHandle) {
     }
     if let Err(e) = start(app) {
         // Kept for support: the Settings page shows the same text when asked to start again.
-        if let Ok(dir) = app.path().app_config_dir() {
+        if let Ok(dir) = crate::portable::settings_dir(app) {
+            let _ = fs::create_dir_all(&dir);
             let _ = fs::write(dir.join("engine-start-error.txt"), e);
         }
     }
@@ -267,12 +262,22 @@ fn app_exe() -> Result<PathBuf, String> {
 #[cfg(windows)]
 fn at_login() -> bool {
     use std::os::windows::process::CommandExt;
-    Command::new("reg")
+    let Ok(out) = Command::new("reg")
         .args(["query", RUN_KEY, "/v", "xpando"])
         .creation_flags(0x0800_0000)
         .output()
-        .map(|o| o.status.success())
-        .unwrap_or(false)
+    else {
+        return false;
+    };
+    if !out.status.success() {
+        return false;
+    }
+    // A portable copy can be moved: an entry that points somewhere else is not this copy's.
+    if crate::portable::is_portable() {
+        let shown = String::from_utf8_lossy(&out.stdout).to_lowercase();
+        return app_exe().is_ok_and(|exe| shown.contains(&exe.to_string_lossy().to_lowercase()));
+    }
+    true
 }
 
 #[cfg(windows)]
@@ -368,6 +373,7 @@ fn snapshot(app: &AppHandle, problem: Option<String>) -> EngineRun {
         running: is_running(app),
         stopped_by_user: stopped_by_user(app),
         at_login: at_login(),
+        portable: crate::portable::is_portable(),
         problem,
         wayland,
         wayland_engine: wayland_engine.is_some(),
@@ -386,6 +392,7 @@ pub async fn engine_run_state(app: AppHandle) -> EngineRun {
         running: false,
         stopped_by_user: false,
         at_login: false,
+        portable: crate::portable::is_portable(),
         problem: Some("Could not check the engine.".into()),
         wayland: wayland_session(),
         wayland_engine: false,
@@ -453,6 +460,19 @@ pub async fn engine_stop(app: AppHandle) -> Result<EngineRun, String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Stops the engine and quits xpando. The portable copy offers this because the engine keeps
+/// its files in use after the window closes, which stops the folder being moved or deleted.
+/// Unlike "turn off", it does not remember anything: the engine starts again next time.
+#[tauri::command]
+pub async fn engine_quit(app: AppHandle) -> Result<(), String> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || stop(&handle))
+        .await
+        .map_err(|e| e.to_string())??;
+    app.exit(0);
+    Ok(())
 }
 
 #[tauri::command]

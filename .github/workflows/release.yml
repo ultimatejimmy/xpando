@@ -155,6 +155,26 @@ jobs:
           if [ "$found" -eq 0 ]; then echo "no installers were produced" >&2; exit 1; fi
           if [ "$signed" -eq 0 ]; then echo "no signatures were produced (are the signing secrets set?)" >&2; exit 1; fi
           ls -l staged
+      # The portable copy: the same app and engine as the installer, as a zip to unpack. The
+      # `xpando.portable` file next to the app switches on portable mode (see portable.rs). It is
+      # not an update package: it has no signature and is not listed in latest.json.
+      - name: Build the portable zip
+        if: runner.os == 'Windows'
+        run: |
+          dir="xpando_${VERSION}_x64-portable"
+          release=xpando-app/src-tauri/target/release
+          mkdir "$dir"
+          # The installer renames the app to its product name; do the same here.
+          cp "$release/xpando-app.exe" "$dir/xpando.exe"
+          cp "$release/xpando-engine.exe" "$dir/xpando-engine.exe"
+          : > "$dir/xpando.portable"
+          cp xpando-app/portable/README.txt "$dir/README.txt"
+          7z a -tzip "staged/${dir}.zip" "$dir"
+          listing="$(7z l -ba "staged/${dir}.zip")"
+          echo "$listing"
+          for f in xpando.exe xpando-engine.exe xpando.portable README.txt; do
+            echo "$listing" | grep -qF "$f" || { echo "$f is missing from the portable zip" >&2; exit 1; }
+          done
       # A .deb that does not start on a clean system is worse than none, so a failing one is
       # dropped from the release (the AppImage is unaffected) and the failure is shown as an error.
       - name: Check the .deb on clean Ubuntu and Debian systems

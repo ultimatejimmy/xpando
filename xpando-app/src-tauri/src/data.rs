@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use xpando_core::datadir::{self, ChangeResult, DataInfo, Env, PathCheck, Settings};
 use xpando_core::import::{self, ImportPreview};
 use xpando_core::CopyReport;
@@ -14,7 +14,7 @@ use xpando_core::CopyReport;
 /// Where the settings file lives: the app's own config folder, never the data folder, so it
 /// stays put when the data folder is changed.
 fn settings_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path().app_config_dir().map_err(|e| e.to_string())
+    crate::portable::settings_dir(app)
 }
 
 fn settings(app: &AppHandle) -> Result<Settings, String> {
