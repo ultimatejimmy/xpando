@@ -209,7 +209,7 @@ world",
     #[test]
     fn an_expansion_is_recorded_with_its_length() {
         use crate::event::internal::{RenderedEvent, RenderingRequestedEvent};
-        let captured = Arc::new(Capture(Default::default()));
+        let captured = Arc::new(Capture(std::sync::Mutex::default()));
         set_global_recorder(Box::new(captured.clone()));
 
         let stats = StatsMiddleware::new();
