@@ -10,6 +10,7 @@ import {
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, Save } from "lucide-react";
+import { t } from "./translations/useTranslation";
 
 /** Prefix the backend puts on the error for a file that changed since it was loaded. */
 const CONFLICT_PREFIX = "file-changed:";
@@ -442,15 +443,17 @@ export function YamlEditor({
 
   const conflict = callError?.startsWith(CONFLICT_PREFIX) ?? false;
   const shown = validation?.indent_shift
-    ? `Valid. Indentation will be ${validation.indent_shift > 0 ? "increased" : "reduced"} by ${Math.abs(validation.indent_shift)} to fit the file.`
-    : "Valid";
+    ? validation.indent_shift > 0
+      ? t("Valid. Indentation will be increased by {count} to fit the file.", { count: Math.abs(validation.indent_shift) })
+      : t("Valid. Indentation will be reduced by {count} to fit the file.", { count: Math.abs(validation.indent_shift) })
+    : t("Valid");
 
   return (
-    <section className="ye" aria-label="Edit YAML">
+    <section className="ye" aria-label={t("Edit YAML")}>
       <div className="ye-head">
         <span className="ye-where">
           {file}
-          {mode === "entry" ? ` · from line ${firstLine}` : " · whole file"}
+          {mode === "entry" ? ` · ${t("from line {line}", { line: firstLine })}` : ` · ${t("whole file")}`}
         </span>
         <label className="adv-switch">
           <input
@@ -460,13 +463,12 @@ export function YamlEditor({
             onChange={(e) => requestMode(e.target.checked ? "file" : "entry")}
           />
           <span className="adv-track" aria-hidden="true" />
-          <span>Whole file</span>
+          <span>{t("Whole file")}</span>
         </label>
       </div>
       {mode === "file" && (
         <p className="ye-note">
-          You are editing every phrase and top-level key of this file. A phrase that disappears must
-          be confirmed.
+          {t("You are editing every phrase and top-level key of this file. A phrase that disappears must be confirmed.")}
         </p>
       )}
 
@@ -505,7 +507,7 @@ export function YamlEditor({
             autoCapitalize="off"
             autoComplete="off"
             wrap="soft"
-            aria-label={mode === "entry" ? "YAML of this phrase" : "YAML of the whole file"}
+            aria-label={mode === "entry" ? t("YAML of this phrase") : t("YAML of the whole file")}
             aria-describedby={statusId}
             aria-invalid={err ? true : undefined}
             style={total > 0 ? { height: total + 16 } : undefined}
@@ -523,16 +525,16 @@ export function YamlEditor({
             {conflict && (
               <button type="button" className="btn" onClick={() => void reload()}>
                 <RefreshCw size={16} aria-hidden="true" />
-                Reload
+                {t("Reload")}
               </button>
             )}
           </span>
         ) : !textReady ? (
-          <span>Loading the file…</span>
+          <span>{t("Loading the file…")}</span>
         ) : pending || validation === null ? (
           <span className="ye-checking">
             <Loader2 size={14} aria-hidden="true" />
-            Checking…
+            {t("Checking…")}
           </span>
         ) : err ? (
           <span className="adv-status adv-bad">
@@ -540,30 +542,34 @@ export function YamlEditor({
             <span>
               {err.kind === "loses_phrases"
                 ? err.message
-                : `Line ${firstNumber + err.line - 1}, column ${err.column}: ${err.message}`}
+                : t("Line {line}, column {column}: {message}", {
+                    line: firstNumber + err.line - 1,
+                    column: err.column,
+                    message: err.message,
+                  })}
             </span>
             {err.kind !== "loses_phrases" && (
               <button type="button" className="ye-link" onClick={() => goTo(err.line, err.column)}>
-                Go to
+                {t("Go to")}
               </button>
             )}
           </span>
         ) : (
           <span className="adv-status adv-ok">
             <CheckCircle2 size={14} aria-hidden="true" />
-            <span>{changed ? shown : "Valid, no changes yet"}</span>
+            <span>{changed ? shown : t("Valid, no changes yet")}</span>
           </span>
         )}
         {validation?.notice && !err && !callError && <p className="ye-sub">{validation.notice}</p>}
         {reloaded && !callError && (
-          <p className="ye-sub">The file was reloaded. Your edit is kept; it was checked against the new version.</p>
+          <p className="ye-sub">{t("The file was reloaded. Your edit is kept; it was checked against the new version.")}</p>
         )}
       </div>
 
       {lostKey !== null && err && (
         <div className="ye-loss">
           <p>
-            These phrases are in the file now but not in your text:
+            {t("These phrases are in the file now but not in your text:")}
           </p>
           <ul>
             {err.lost.map((l, i) => (
@@ -576,30 +582,30 @@ export function YamlEditor({
               checked={lossConfirmed}
               onChange={(e) => setConfirmedLoss(e.target.checked ? lostKey : null)}
             />
-            <span>Remove these phrases from the file</span>
+            <span>{t("Remove these phrases from the file")}</span>
           </label>
         </div>
       )}
 
       <p className="ye-hint">
-        Tab adds two spaces, Shift+Tab removes them. Ctrl+S saves. Esc leaves the editor.
+        {t("Tab adds two spaces, Shift+Tab removes them. Ctrl+S saves. Esc leaves the editor.")}
       </p>
 
       <div className="editor-buttons">
         <button type="button" className="btn btn-primary" disabled={!canSave} onClick={() => void save()}>
           <Save size={16} aria-hidden="true" />
-          {saving ? "Saving…" : "Save"}
+          {saving ? t("Saving…") : t("Save")}
         </button>
         <button type="button" className="btn" onClick={requestClose} disabled={saving}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
 
       {askDiscard && (
         <ConfirmDialog
-          title="Discard your changes?"
-          confirmLabel="Discard"
-          cancelLabel="Keep editing"
+          title={t("Discard your changes?")}
+          confirmLabel={t("Discard")}
+          cancelLabel={t("Keep editing")}
           onConfirm={discardAndContinue}
           onClose={() => {
             setAskDiscard(null);
@@ -608,8 +614,8 @@ export function YamlEditor({
         >
           <p>
             {askDiscard === "close"
-              ? "The text you changed has not been saved."
-              : "Switching between this phrase and the whole file discards the text you changed."}
+              ? t("The text you changed has not been saved.")
+              : t("Switching between this phrase and the whole file discards the text you changed.")}
           </p>
         </ConfirmDialog>
       )}

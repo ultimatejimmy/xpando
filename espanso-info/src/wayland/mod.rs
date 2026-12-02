@@ -19,9 +19,11 @@
 
 use crate::{AppInfo, AppInfoProvider};
 
+use std::path::PathBuf;
 use std::process::Command;
 
 pub(crate) struct WaylandEmptyAppInfoProvider {}
+pub(crate) struct WaylandGnomeAppInfoProvider {}
 pub(crate) struct WaylandKDEAppInfoProvider {}
 pub(crate) struct WaylandNiriAppInfoProvider {}
 pub(crate) struct WaylandWlrootsAppInfoProvider {}
@@ -205,5 +207,102 @@ impl AppInfoProvider for WaylandNiriAppInfoProvider {
             return AppInfo { title, exec, class };
         }
         empty_app_info()
+    }
+}
+
+// for GNOME. GNOME gives other programs no way to ask which window has the focus, so xpando ships
+// a small GNOME Shell extension that writes it to $XDG_RUNTIME_DIR/xpando/focused-window.json
+// (see docs/xpando/WAYLAND.md). Without the extension the file is missing and there is no app info.
+impl WaylandGnomeAppInfoProvider {
+    pub fn new() -> Self {
+        Self {}
+    }
+}
+
+fn gnome_focus_file() -> Option<PathBuf> {
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR")?;
+    Some(
+        PathBuf::from(runtime)
+            .join("xpando")
+            .join("focused-window.json"),
+    )
+}
+
+fn exe_of_pid(pid: u64) -> Option<String> {
+    std::fs::read_link(format!("/proc/{pid}/exe"))
+        .ok()
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+/// Reads what the extension wrote: `{"class": ..., "title": ..., "pid": ...}`, each of them
+/// possibly `null`. `exe_of` turns the process id into the executable's path.
+fn parse_gnome_focus(text: &str, exe_of: impl Fn(u64) -> Option<String>) -> AppInfo {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return empty_app_info();
+    };
+    let text_of = |key: &str| {
+        value
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string)
+    };
+    AppInfo {
+        title: text_of("title"),
+        class: text_of("class"),
+        exec: value
+            .get("pid")
+            .and_then(serde_json::Value::as_u64)
+            .filter(|pid| *pid > 0)
+            .and_then(exe_of),
+    }
+}
+
+impl AppInfoProvider for WaylandGnomeAppInfoProvider {
+    fn get_info(&self) -> AppInfo {
+        let Some(path) = gnome_focus_file() else {
+            return empty_app_info();
+        };
+        let Ok(text) = std::fs::read_to_string(path) else {
+            return empty_app_info();
+        };
+        parse_gnome_focus(&text, exe_of_pid)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn exe(pid: u64) -> Option<String> {
+        (pid == 1234).then(|| "/usr/lib/firefox/firefox".to_string())
+    }
+
+    #[test]
+    fn gnome_focus_file_is_read() {
+        let info = parse_gnome_focus(
+            r#"{"class":"firefox","title":"Mozilla \"Firefox\"","pid":1234}"#,
+            exe,
+        );
+        assert_eq!(info.class.as_deref(), Some("firefox"));
+        assert_eq!(info.title.as_deref(), Some("Mozilla \"Firefox\""));
+        assert_eq!(info.exec.as_deref(), Some("/usr/lib/firefox/firefox"));
+    }
+
+    #[test]
+    fn gnome_focus_with_no_window_or_bad_data_is_empty() {
+        for text in [
+            r#"{"class":null,"title":null,"pid":null}"#,
+            "",
+            "not json",
+            "[]",
+        ] {
+            let info = parse_gnome_focus(text, exe);
+            assert!(info.class.is_none() && info.title.is_none() && info.exec.is_none());
+        }
+        // An unknown or zero pid gives no executable but keeps the rest.
+        let info = parse_gnome_focus(r#"{"class":"a","title":"b","pid":0}"#, exe);
+        assert_eq!(info.class.as_deref(), Some("a"));
+        assert!(info.exec.is_none());
+        assert!(parse_gnome_focus(r#"{"pid":99}"#, exe).exec.is_none());
     }
 }

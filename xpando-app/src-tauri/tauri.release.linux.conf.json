@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "externalBin": [
+      "binaries/xpando-engine",
+      "binaries/xpando-engine-wayland"
+    ],
+    "linux": {
+      "deb": {
+        "depends": [
+          "libcap2-bin",
+          "wl-clipboard",
+          "curl",
+          "libx11-6",
+          "libxcb1",
+          "libxtst6",
+          "libxkbcommon0",
+          "libxxf86vm1",
+          "libsm6",
+          "libice6",
+          "libcairo2",
+          "libpango-1.0-0",
+          "libgdk-pixbuf-2.0-0",
+          "libglib2.0-0",
+          "libnotify4",
+          "libpng16-16",
+          "libexpat1",
+          "zlib1g",
+          "libwebp7",
+          "libzstd1",
+          "libdeflate0",
+          "libjbig0",
+          "liblzma5"
+        ],
+        "files": {
+          "/usr/lib/xpando": "linux-libs",
+          "/usr/share/gnome-shell/extensions/xpando-focus-legacy@xpando.app": "gnome-extension/legacy",
+          "/usr/share/gnome-shell/extensions/xpando-focus@xpando.app": "gnome-extension/esm"
+        },
+        "postInstallScript": "linux/postinst.sh"
+      }
+    }
+  }
+}

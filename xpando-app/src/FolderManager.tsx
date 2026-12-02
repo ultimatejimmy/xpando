@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent,
 import { invoke } from "@tauri-apps/api/core";
 import { AppWindow, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { AppPicker } from "./AppPicker";
+import { t } from "./translations/useTranslation";
 
 /** Mirrors `xpando_core::folders`. */
 export type ScopeKind = "all" | "only" | "except" | "nowhere";
@@ -76,10 +77,10 @@ function joinNames(apps: AppScope[]): string {
 export function scopeLabel(info: FolderInfo | undefined): string {
   if (!info) return "";
   const { kind, apps } = info.scope;
-  if (kind === "all") return "All apps";
-  if (kind === "only") return `${joinNames(apps)} only`;
-  if (kind === "except") return `All apps except ${joinNames(apps)}`;
-  return "Not used";
+  if (kind === "all") return t("All apps");
+  if (kind === "only") return t("{apps} only", { apps: joinNames(apps) });
+  if (kind === "except") return t("All apps except {apps}", { apps: joinNames(apps) });
+  return t("Not used");
 }
 
 /** Loads scope information for every folder again whenever `version` changes. */
@@ -110,7 +111,7 @@ export function ScopeLabel({ info, showAll = false }: { info: FolderInfo | undef
   return (
     <span
       className={warn ? "fm-scope fm-scope-warn" : "fm-scope"}
-      title={warn ? "No config file loads this folder, so its phrases never expand." : undefined}
+      title={warn ? t("No config file loads this folder, so its phrases never expand.") : undefined}
     >
       {scopeLabel(info)}
     </span>
@@ -171,11 +172,11 @@ export function ChangeList({ changes }: { changes: Change[] }) {
     <ul className="fm-changes">
       {changes.map((c, i) => (
         <li key={`${c.file}-${i}`}>
-          <code>{c.file}</code> <span className="fm-action">{ACTION_TEXT[c.action]}</span>
+          <code>{c.file}</code> <span className="fm-action">{actionText(c.action)}</span>
           {c.backup && (
             <>
               {" "}
-              Backup: <code>{c.backup}</code>
+              {t("Backup:")} <code>{c.backup}</code>
             </>
           )}
         </li>
@@ -184,12 +185,18 @@ export function ChangeList({ changes }: { changes: Change[] }) {
   );
 }
 
-const ACTION_TEXT: Record<Change["action"], string> = {
-  create: "will be created.",
-  edit: "will be edited.",
-  rename: "will be renamed.",
-  delete: "will be deleted.",
-};
+function actionText(action: Change["action"]): string {
+  switch (action) {
+    case "create":
+      return t("will be created.");
+    case "edit":
+      return t("will be edited.");
+    case "rename":
+      return t("will be renamed.");
+    case "delete":
+      return t("will be deleted.");
+  }
+}
 
 export function Problem({ message, onReload }: { message: string; onReload?: () => void }) {
   return (
@@ -199,7 +206,7 @@ export function Problem({ message, onReload }: { message: string; onReload?: () 
         <>
           {" "}
           <button type="button" className="btn" onClick={onReload}>
-            Reload
+            {t("Reload")}
           </button>
         </>
       )}
@@ -238,7 +245,7 @@ export function NewFolderButton({ onDone }: { onDone: (file: string | null) => v
     <>
       <button type="button" className="btn fm-new" onClick={() => setOpen(true)}>
         <FolderPlus size={16} aria-hidden="true" />
-        New folder
+        {t("New folder")}
       </button>
       {open && <NewFolderDialog onClose={() => setOpen(false)} onDone={onDone} />}
     </>
@@ -268,9 +275,9 @@ function NewFolderDialog({ onClose, onDone }: { onClose: () => void; onDone: (fi
   }
 
   return (
-    <Dialog title="New folder" labelId={titleId} dialog={dialog}>
+    <Dialog title={t("New folder")} labelId={titleId} dialog={dialog}>
       <form onSubmit={submit} className="fm-form">
-        <label htmlFor={fieldId}>Folder name</label>
+        <label htmlFor={fieldId}>{t("Folder name")}</label>
         <input
           id={fieldId}
           className="field"
@@ -281,16 +288,16 @@ function NewFolderDialog({ onClose, onDone }: { onClose: () => void; onDone: (fi
           aria-describedby={`${fieldId}-help`}
         />
         <p id={`${fieldId}-help`} className="fm-help">
-          Letters, digits, spaces, “,”, “-” and “_”. It applies to all apps until you limit it under Folder options.
+          {t("Letters, digits, spaces, “,”, “-” and “_”. It applies to all apps until you limit it under Folder options.")}
         </p>
         {error && <Problem message={error} />}
         <div className="fm-buttons">
           <button type="submit" className="btn btn-primary" disabled={busy || !name.trim()}>
             <Plus size={16} aria-hidden="true" />
-            Create folder
+            {t("Create folder")}
           </button>
           <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-            Cancel
+            {t("Cancel")}
           </button>
         </div>
       </form>
@@ -322,11 +329,11 @@ export function FolderToolbar({
   return (
     <div className="fm-bar">
       <FolderMenu
-        label={`Folder “${folder.name}”`}
+        label={t("Folder “{name}”", { name: folder.name })}
         items={[
-          { id: "apps", text: "Apps…", icon: <AppWindow size={16} aria-hidden="true" />, disabled: !info || !!scopeNote },
-          { id: "rename", text: "Rename", icon: <Pencil size={16} aria-hidden="true" />, disabled: !info || !!lockNote },
-          { id: "delete", text: "Delete", icon: <Trash2 size={16} aria-hidden="true" />, disabled: !info || !!lockNote },
+          { id: "apps", text: t("Apps…"), icon: <AppWindow size={16} aria-hidden="true" />, disabled: !info || !!scopeNote },
+          { id: "rename", text: t("Rename"), icon: <Pencil size={16} aria-hidden="true" />, disabled: !info || !!lockNote },
+          { id: "delete", text: t("Delete"), icon: <Trash2 size={16} aria-hidden="true" />, disabled: !info || !!lockNote },
         ]}
         onPick={(id) => setWhich(id)}
       />
@@ -350,13 +357,15 @@ export function FolderExtras({ info, advanced }: { info: FolderInfo | undefined;
         <p className="fm-bar-scope">
           <AppWindow size={16} aria-hidden="true" />
           <span>
-            Applies to: <strong>{info ? scopeLabel(info) : "…"}</strong>
+            {t("Applies to:")} <strong>{info ? scopeLabel(info) : "…"}</strong>
           </span>
         </p>
       )}
       {(lockNote || scopeNote) && (
         <p className="fm-note">
-          {lockNote ? `This folder cannot be renamed or deleted here. ${lockNote}` : `Its apps cannot be changed here. ${scopeNote}`}
+          {lockNote
+            ? t("This folder cannot be renamed or deleted here. {note}", { note: lockNote })
+            : t("Its apps cannot be changed here. {note}", { note: scopeNote ?? "" })}
         </p>
       )}
     </div>
@@ -415,8 +424,8 @@ function FolderMenu({
         type="button"
         ref={button}
         className="btn btn-icon"
-        aria-label="Folder options"
-        title="Folder options"
+        aria-label={t("Folder options")}
+        title={t("Folder options")}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={`${uid}-menu`}
@@ -496,9 +505,9 @@ function RenameDialog({
 
   const problem = error ?? preview.error;
   return (
-    <Dialog title={`Rename “${folder.name}”`} labelId={titleId} dialog={dialog}>
+    <Dialog title={t("Rename “{name}”", { name: folder.name })} labelId={titleId} dialog={dialog}>
       <form onSubmit={submit} className="fm-form">
-        <label htmlFor={fieldId}>New name</label>
+        <label htmlFor={fieldId}>{t("New name")}</label>
         <input
           id={fieldId}
           className="field"
@@ -508,11 +517,11 @@ function RenameDialog({
           onChange={(e) => setName(e.target.value)}
         />
         <p className="fm-help">
-          Phrases and the apps this folder applies to stay as they are.
+          {t("Phrases and the apps this folder applies to stay as they are.")}
         </p>
         {advanced && preview.changes && (
           <>
-            <p className="fm-help">Files that will change:</p>
+            <p className="fm-help">{t("Files that will change:")}</p>
             <ChangeList changes={preview.changes} />
           </>
         )}
@@ -535,10 +544,10 @@ function RenameDialog({
             className="btn btn-primary"
             disabled={busy || unchanged || !name.trim() || !!preview.error}
           >
-            Rename
+            {t("Rename")}
           </button>
           <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-            Cancel
+            {t("Cancel")}
           </button>
         </div>
       </form>
@@ -582,22 +591,26 @@ function DeleteDialog({
 
   const problem = error ?? preview.error;
   return (
-    <Dialog title={`Delete folder “${folder.name}”?`} labelId={titleId} dialog={dialog}>
+    <Dialog title={t("Delete folder “{name}”?", { name: folder.name })} labelId={titleId} dialog={dialog}>
       <p>
-        This removes the folder and its {folder.phrases} {folder.phrases === 1 ? "phrase" : "phrases"} from
-        espanso. A backup copy is kept, so it can be restored.
+        {folder.phrases === 1
+          ? t("This removes the folder and its 1 phrase from espanso. A backup copy is kept, so it can be restored.")
+          : t("This removes the folder and its {count} phrases from espanso. A backup copy is kept, so it can be restored.", {
+              count: folder.phrases,
+            })}
       </p>
       {advanced && (
         <>
-          <p className="fm-help">These files will change:</p>
-          {preview.changes ? <ChangeList changes={preview.changes} /> : !problem && <p className="fm-help">Checking…</p>}
+          <p className="fm-help">{t("These files will change:")}</p>
+          {preview.changes ? <ChangeList changes={preview.changes} /> : !problem && <p className="fm-help">{t("Checking…")}</p>}
           <p className="fm-help">
-            Every file that is deleted is first copied to the backup named above, so the folder can be restored by
-            copying the backup back. Nothing else in your espanso configuration changes.
+            {t(
+              "Every file that is deleted is first copied to the backup named above, so the folder can be restored by copying the backup back. Nothing else in your espanso configuration changes.",
+            )}
           </p>
         </>
       )}
-      {!advanced && !preview.changes && !problem && <p className="fm-help">Checking…</p>}
+      {!advanced && !preview.changes && !problem && <p className="fm-help">{t("Checking…")}</p>}
       {problem && (
         <Problem
           message={problem}
@@ -614,10 +627,10 @@ function DeleteDialog({
       <div className="fm-buttons">
         <button type="button" className="btn btn-danger" onClick={remove} disabled={busy || !preview.changes}>
           <Trash2 size={16} aria-hidden="true" />
-          {busy ? "Deleting…" : "Delete folder"}
+          {busy ? t("Deleting…") : t("Delete folder")}
         </button>
         <button type="button" className="btn" autoFocus onClick={dialog.close} disabled={busy}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>
@@ -688,20 +701,21 @@ function AppsDialog({
 
   const problem = error ?? preview.error;
   return (
-    <Dialog title={`Apps for “${folder.name}”`} labelId={titleId} dialog={dialog}>
+    <Dialog title={t("Apps for “{name}”", { name: folder.name })} labelId={titleId} dialog={dialog}>
       <p className="fm-help">
-        Choose where the phrases in this folder expand. In an app-specific folder they work only while one of its
-        apps is in front.
+        {t(
+          "Choose where the phrases in this folder expand. In an app-specific folder they work only while one of its apps is in front.",
+        )}
       </p>
       <fieldset className="fm-radios">
-        <legend className="fm-legend">Where should this folder work?</legend>
+        <legend className="fm-legend">{t("Where should this folder work?")}</legend>
         <label className="fm-radio">
           <input type="radio" name={`${listId}-mode`} checked={mode === "all"} onChange={() => setMode("all")} />
-          All apps
+          {t("All apps")}
         </label>
         <label className="fm-radio">
           <input type="radio" name={`${listId}-mode`} checked={mode === "only"} onChange={() => setMode("only")} />
-          Only these apps
+          {t("Only these apps")}
         </label>
       </fieldset>
 
@@ -711,7 +725,7 @@ function AppsDialog({
           {customExec && (
             <label className="fm-check">
               <input type="checkbox" checked={dropCustomExec} onChange={(e) => setDropCustomExec(e.target.checked)} />
-              Replace the program filter written by hand
+              {t("Replace the program filter written by hand")}
               {advanced && (
                 <>
                   {" "}
@@ -721,24 +735,25 @@ function AppsDialog({
             </label>
           )}
 
-          <label htmlFor={`${listId}-title`}>Window title contains (optional)</label>
+          <label htmlFor={`${listId}-title`}>{t("Window title contains (optional)")}</label>
           <input
             id={`${listId}-title`}
             className="field"
             value={title}
             autoComplete="off"
-            placeholder="for example: Inbox"
+            placeholder={t("for example: Inbox")}
             onChange={(e) => setTitle(e.target.value)}
             aria-describedby={`${listId}-title-help`}
           />
           <p id={`${listId}-title-help`} className="fm-help">
-            Only windows whose title has this text, such as one website. Capitals do not matter. With programs
-            chosen, both must match.
+            {t(
+              "Only windows whose title has this text, such as one website. Capitals do not matter. With programs chosen, both must match.",
+            )}
           </p>
           {customTitle && (
             <label className="fm-check">
               <input type="checkbox" checked={dropCustomTitle} onChange={(e) => setDropCustomTitle(e.target.checked)} />
-              Remove the window-title filter written by hand
+              {t("Remove the window-title filter written by hand")}
               {advanced && (
                 <>
                   {" "}
@@ -749,7 +764,7 @@ function AppsDialog({
           )}
           {advanced && apps.length > 0 && (
             <p className="fm-help">
-              Config {apps.length > 1 ? "files" : "file"}:{" "}
+              {apps.length > 1 ? t("Config files:") : t("Config file:")}{" "}
               {apps.map((a, i) => (
                 <span key={a.config}>
                   {i > 0 && ", "}
@@ -761,15 +776,15 @@ function AppsDialog({
         </div>
       )}
 
-      {alreadyAll && <p className="fm-help">This folder already applies to all apps.</p>}
+      {alreadyAll && <p className="fm-help">{t("This folder already applies to all apps.")}</p>}
       {advanced && preview.changes && preview.changes.length > 0 && (
         <>
-          <p className="fm-help">Files that will change:</p>
+          <p className="fm-help">{t("Files that will change:")}</p>
           <ChangeList changes={preview.changes} />
         </>
       )}
       {!advanced && preview.changes && preview.changes.length > 0 && (
-        <p className="fm-help">xpando will update the configuration that decides which apps use this folder.</p>
+        <p className="fm-help">{t("xpando will update the configuration that decides which apps use this folder.")}</p>
       )}
       {problem && (
         <Problem
@@ -791,10 +806,10 @@ function AppsDialog({
           onClick={save}
           disabled={busy || alreadyAll || !!preview.error || !preview.changes || preview.changes.length === 0}
         >
-          Save
+          {t("Save")}
         </button>
         <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>

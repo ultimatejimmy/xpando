@@ -37,8 +37,9 @@ import {
   sameFolder,
 } from "./folderNames";
 import { RichTextView } from "./RichLazy";
+import { StatsButton, StatsDialog } from "./Stats";
 import { VarsAka, macroLabel } from "./VarsEditor";
-import { ClipboardHackOffer, EngineWarning, useEngine } from "./EnginePanels";
+import { ClipboardHackOffer, EngineWarning, useEngine, WaylandBanner } from "./EnginePanels";
 import {
   DataBanners,
   ImportDialog,
@@ -52,6 +53,7 @@ import { MovedNotice, NewPhraseWorksIn, WorksIn, type MoveOutcome, type NewPlace
 import { allAppsFolders, appCategories, isAppFolder, isAutoAppFolder, type AppCategory } from "./worksInLogic";
 import { PaneGrip } from "./PaneGrip";
 import { useAppIcons } from "./appIcons";
+import { t, useTranslation } from "./translations/useTranslation";
 
 interface MacroInfo {
   name: string;
@@ -100,13 +102,22 @@ interface Row {
 
 const ALL = "*";
 
-const KIND_LABEL: Record<string, string> = {
-  replace: "Plain text",
-  html: "Rich text (HTML)",
-  markdown: "Markdown",
-  image_path: "Image path",
-  form: "Form",
-};
+function kindLabel(kind: string): string {
+  switch (kind) {
+    case "replace":
+      return t("Plain text");
+    case "html":
+      return t("Rich text (HTML)");
+    case "markdown":
+      return t("Markdown");
+    case "image_path":
+      return t("Image path");
+    case "form":
+      return t("Form");
+    default:
+      return kind;
+  }
+}
 
 function triggerText(p: Phrase): string {
   return p.is_regex ? "regex" : p.triggers.join("  ");
@@ -130,7 +141,7 @@ function commentName(comment: string | null): string | null {
  * trigger. Longer comments are notes and are shown as the description instead.
  */
 function title(p: Phrase): string {
-  return p.label || commentName(p.comment) || p.triggers[0] || "(untitled)";
+  return p.label || commentName(p.comment) || p.triggers[0] || t("(untitled)");
 }
 
 const PLACEHOLDER_ONLY = /^(\s*\{\{[^}]+\}\}\s*)+$/;
@@ -139,7 +150,7 @@ const PLACEHOLDER_ONLY = /^(\s*\{\{[^}]+\}\}\s*)+$/;
 function previewText(p: Phrase): string {
   if (p.vars.length > 0 && PLACEHOLDER_ONLY.test(p.content)) {
     const kinds = [...new Set(p.vars.map((v) => v.kind).filter(Boolean))];
-    return `Made of ${kinds.map(macroLabel).join(", ")}`;
+    return `${t("Made of")} ${kinds.map(macroLabel).join(", ")}`;
   }
   return p.preview;
 }
@@ -209,6 +220,7 @@ function newPlaceFor(c: AppCategory | undefined): NewPlace {
 }
 
 export default function App() {
+  const { language } = useTranslation();
   const [folders, setFolders] = useState<FolderData[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -260,7 +272,12 @@ export default function App() {
   const dataProblem = data.info?.problem ?? data.error;
   const importOffer = useImportOffer(data.info !== null && !data.info.problem);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const updates = useUpdates();
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   // A first run with nothing to import starts with a few sample phrases in a sample folder.
   useEffect(() => {
@@ -467,7 +484,7 @@ export default function App() {
   /** Deletes one phrase of a trigger clash (the panel asks first), then looks at the files again. */
   const deleteConflicting = async (file: string, index: number) => {
     const folder = folders.find((f) => f.file === file);
-    if (!folder) throw new Error("That file is no longer there.");
+    if (!folder) throw new Error(t("That file is no longer there."));
     await invoke("delete_phrase", { file, index, expectedHash: folder.hash });
     await load();
     setEditing(null);
@@ -537,9 +554,9 @@ export default function App() {
   const current = visible.find((r) => r.id === selected) ?? null;
   const scopeName =
     scope === ALL
-      ? "All phrases"
+      ? t("All phrases")
       : scope === NO_FOLDER
-        ? "No folder"
+        ? t("No folder")
         : (scopeLabel ?? scopeCategory?.name ?? "");
   // New phrases are stored in an all-apps file and filed in the folder being viewed.
   const newFile = (allAppsFolders(folders, infos)[0] ?? folders[0])?.file ?? "";
@@ -597,7 +614,7 @@ export default function App() {
         worksIn={(isDirty) => (
           <WorksIn
             compact
-            blocked={isDirty ? "Save or cancel your changes first." : undefined}
+            blocked={isDirty ? t("Save or cancel your changes first.") : undefined}
             folder={{
               file: editing.file,
               name: folders.find((f) => f.file === editing.file)?.name ?? editing.file,
@@ -664,8 +681,8 @@ export default function App() {
           <Search size={16} aria-hidden="true" />
           <input
             type="search"
-            aria-label="Search phrases"
-            placeholder="Search triggers, names and text"
+            aria-label={t("Search phrases")}
+            placeholder={t("Search triggers, names and text")}
             value={query}
             onChange={(e) => changeQuery(e.target.value)}
             onFocus={() => setSearchFocused(true)}
@@ -674,6 +691,7 @@ export default function App() {
           />
         </div>
         <AdvancedSwitch on={advanced} onChange={setAdvanced} />
+        <StatsButton onClick={() => setStatsOpen(true)} />
         <SettingsButton onClick={() => setSettingsOpen(true)} />
       </header>
       {advanced && (searchFocused || !query) && <SearchHint />}
@@ -685,6 +703,7 @@ export default function App() {
         onOpenSettings={() => setSettingsOpen(true)}
       />
       <UpdateBanner u={updates} />
+      <WaylandBanner />
       {error && !dataProblem && (
         <p className="error" role="alert">
           {error}
@@ -694,7 +713,7 @@ export default function App() {
         <details className="warnings">
           <summary>
             <AlertTriangle size={16} aria-hidden="true" />
-            {warnings.length} {warnings.length === 1 ? "entry" : "entries"} could not be read
+            {warnings.length === 1 ? t("1 entry could not be read") : t("{count} entries could not be read", { count: warnings.length })}
           </summary>
           <ul>
             {warnings.map((w, i) => (
@@ -705,9 +724,9 @@ export default function App() {
       )}
 
       <div className="panes" style={{ "--side-w": `${sideWidth}px`, "--list-w": `${listWidth}px` } as CSSProperties}>
-        <PaneGrip label="Folder list width" width={sideWidth} min={160} max={420} fallback={220} start={0} onChange={setSideWidth} />
+        <PaneGrip label={t("Folder list width")} width={sideWidth} min={160} max={420} fallback={220} start={0} onChange={setSideWidth} />
         <PaneGrip
-          label="Phrase list width"
+          label={t("Phrase list width")}
           width={listWidth}
           min={240}
           max={700}
@@ -715,7 +734,7 @@ export default function App() {
           start={sideWidth + 8}
           onChange={setListWidth}
         />
-        <nav className="pane sidebar" aria-label="Folders">
+        <nav className="pane sidebar" aria-label={t("Folders")}>
           <ul>
             <li>
               <button
@@ -725,7 +744,7 @@ export default function App() {
                 onClick={() => changeScope(ALL)}
               >
                 <Library size={16} aria-hidden="true" />
-                <span className="grow">All phrases</span>
+                <span className="grow">{t("All phrases")}</span>
                 <span className="count">{rows.length}</span>
               </button>
             </li>
@@ -740,7 +759,7 @@ export default function App() {
                 >
                   <FolderIcon size={16} aria-hidden="true" />
                   <span className="grow folder-name">
-                    <span className="folder-label">No folder</span>
+                    <span className="folder-label">{t("No folder")}</span>
                   </span>
                   <span className="count">{unfiled}</span>
                 </button>
@@ -764,7 +783,7 @@ export default function App() {
                 onClick={() => changeAppsOpen(!appsOpen)}
               >
                 <ChevronDown size={16} aria-hidden="true" className="side-chev" />
-                <span className="grow">Apps</span>
+                <span className="grow">{t("Apps")}</span>
                 <span className="count">{shownCategories.length}</span>
               </button>
               {(appsOpen || shownCategories.some((c) => c.key === scope)) && (
@@ -788,7 +807,7 @@ export default function App() {
               <div
                 inert={folderActionsLocked}
                 className={folderActionsLocked ? "folder-actions-locked" : undefined}
-                title={folderActionsLocked ? "Save or cancel your edit to change this folder" : undefined}
+                title={folderActionsLocked ? t("Save or cancel your edit to change this folder") : undefined}
               >
                 <FolderLabelMenu
                   key={scopeLabel}
@@ -805,19 +824,19 @@ export default function App() {
             <div className="search-active" role="status">
               <Search size={14} aria-hidden="true" />
               <span className="grow">
-                Filtered by “{query}”
-                {visible.length === 0 ? "" : ` · ${visible.length} shown`}
+                {t("Filtered by “{query}”", { query })}
+                {visible.length === 0 ? "" : ` · ${t("{count} shown", { count: visible.length })}`}
               </span>
-              <button type="button" onClick={() => changeQuery("")} aria-label="Clear search">
-                Clear
+              <button type="button" onClick={() => changeQuery("")} aria-label={t("Clear search")}>
+                {t("Clear")}
               </button>
             </div>
           )}
           <label className="list-sort">
-            Sort
+            {t("Sort")}
             <select value={sortBy} onChange={(e) => changeSort(e.target.value as "name" | "file")}>
-              <option value="name">Name, A to Z</option>
-              <option value="file">Order in the file</option>
+              <option value="name">{t("Name, A to Z")}</option>
+              <option value="file">{t("Order in the file")}</option>
             </select>
           </label>
           <NewPhraseButton
@@ -842,20 +861,20 @@ export default function App() {
               {query
                 ? (
                   <>
-                    {scope === ALL ? "No phrases match" : `No phrases in ${scopeName} match`} “{query}”.{" "}
+                    {scope === ALL ? t("No phrases match “{query}”.", { query }) : t("No phrases in {scope} match “{query}”.", { scope: scopeName, query })}{" "}
                     {scope !== ALL && rows.some((r) => matches(r, terms)) && (
                       <button type="button" className="link" onClick={() => changeScope(ALL)}>
-                        Search all phrases
+                        {t("Search all phrases")}
                       </button>
                     )}{" "}
                     <button type="button" className="link" onClick={() => changeQuery("")}>
-                      Clear search
+                      {t("Clear search")}
                     </button>
                   </>
                 )
                 : folders.length === 0
-                  ? "No phrases yet. Use New phrase to start, or open Settings to bring in your espanso phrases."
-                  : "No phrases yet."}
+                  ? t("No phrases yet. Use New phrase to start, or open Settings to bring in your espanso phrases.")
+                  : t("No phrases yet.")}
             </p>
           )}
           <ul>
@@ -885,7 +904,7 @@ export default function App() {
           </ul>
         </section>
 
-        <section className="pane detail" aria-label="Phrase details">
+        <section className="pane detail" aria-label={t("Phrase details")}>
           {editorPane ?? (current ? (
             <>
               <PhraseActions
@@ -897,12 +916,12 @@ export default function App() {
               />
               <h2 className="detail-title">{title(current.phrase)}</h2>
               <label className="detail-folder">
-                Folder
+                {t("Folder")}
                 <select
                   value={current.label ?? ""}
                   onChange={(e) => void moveToFolder(current, e.target.value)}
                 >
-                  <option value="">No folder</option>
+                  <option value="">{t("No folder")}</option>
                   {folderNameList.map((n) => (
                     <option key={n} value={n}>
                       {n}
@@ -940,8 +959,13 @@ export default function App() {
               ) : (
               <div role={advanced ? "tabpanel" : undefined} id={advanced ? "detail-tabpanel" : undefined}>
               <p className="detail-meta">
-                {current.phrase.is_regex ? "Regex trigger" : "Trigger"}
-                {current.phrase.triggers.length > 1 ? "s" : ""}
+                {current.phrase.is_regex
+                  ? current.phrase.triggers.length > 1
+                    ? t("Regex triggers")
+                    : t("Regex trigger")
+                  : current.phrase.triggers.length > 1
+                    ? t("Triggers")
+                    : t("Trigger")}
               </p>
               <div className="chips">
                 {current.phrase.triggers.map((t) => (
@@ -952,7 +976,7 @@ export default function App() {
               </div>
               {advanced && <OptionChips options={current.phrase.options} />}
               {(advanced || (current.phrase.kind !== "replace" && current.phrase.kind !== "html")) && (
-                <p className="detail-meta">{KIND_LABEL[current.phrase.kind] ?? current.phrase.kind}</p>
+                <p className="detail-meta">{kindLabel(current.phrase.kind)}</p>
               )}
               {current.phrase.kind === "html" ? (
                 <RichTextView html={current.phrase.content} />
@@ -984,7 +1008,7 @@ export default function App() {
                         <div className="dm-head">
                           <span className="placeholder">{`{{${v.name}}}`}</span>
                           <span className="dm-kind">
-                            {macroLabel(v.kind)} <code>{v.kind || "unknown type"}</code>
+                            {macroLabel(v.kind)} <code>{v.kind || t("unknown type")}</code>
                           </span>
                         </div>
                         {v.params.length > 0 && (
@@ -1020,7 +1044,7 @@ export default function App() {
               />
             </>
           ) : (
-            <p className="empty">Select a phrase to see its details.</p>
+            <p className="empty">{t("Select a phrase to see its details.")}</p>
           ))}
         </section>
       </div>
@@ -1029,6 +1053,16 @@ export default function App() {
           preview={importOffer.preview}
           onClose={importOffer.close}
           onImported={() => void dataChanged()}
+        />
+      )}
+      {statsOpen && (
+        <StatsDialog
+          onClose={() => setStatsOpen(false)}
+          names={Object.fromEntries(
+            folders.flatMap((f) =>
+              f.phrases.flatMap((p) => (p.label ? p.triggers.map((t) => [t, p.label as string]) : [])),
+            ),
+          )}
         />
       )}
       {settingsOpen && (

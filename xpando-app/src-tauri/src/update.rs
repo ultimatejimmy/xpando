@@ -17,11 +17,15 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 use tauri_plugin_updater::UpdaterExt;
 use xpando_core::datadir::{self, Settings};
 use xpando_core::serde::Serialize;
-use xpando_core::update::{self, Channel, Os, Update, Version, RELEASES_API_URL, USER_AGENT};
+use xpando_core::update::{
+    self, Channel, Os, Package, Update, Version, RELEASES_API_URL, USER_AGENT,
+};
+
+use crate::portable;
 
 /// The version this build was made as. Cargo, Tauri and npm only take a derived semver, so the
 /// human version is mapped back from it. A development build (`0.1.0`) has no human version.
@@ -35,7 +39,7 @@ const API_SECS: u64 = 30;
 static INSTALLING: AtomicBool = AtomicBool::new(false);
 
 fn settings_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path().app_config_dir().map_err(|e| e.to_string())
+    crate::portable::settings_dir(app)
 }
 
 fn now_secs() -> u64 {
@@ -200,13 +204,14 @@ fn find_update(
     let text = fs::read_to_string(&file)
         .map_err(|_| "GitHub's answer was not readable text.".to_string())?;
     let releases = update::parse_releases(&text)?;
-    Ok(update::pick_update(
+    Ok(update::pick_update_as(
         current,
         channel,
         skipped,
         &releases,
         Os::current(),
         std::env::consts::ARCH,
+        package(),
     ))
 }
 
@@ -232,14 +237,32 @@ pub enum InstallOutcome {
     Launched,
     /// The update was installed; xpando has to be started again to use it (macOS, Linux).
     Installed,
+    /// The portable copy replaced its own files and started the new version; this one is about
+    /// to close (Windows portable).
+    Restarted,
     /// This copy cannot update itself (a Linux install that is not an AppImage), so the
     /// release page was opened in the browser.
     OpenedPage,
 }
 
-/// Whether xpando can install an update by itself. Windows (the NSIS installer) and macOS
-/// (the app bundle) always can; on Linux only the AppImage can replace itself.
+/// What an update of this copy comes as: the portable zip for the Windows portable copy, the
+/// installer of the OS for everything else.
+fn package() -> Package {
+    if cfg!(windows) && portable::is_portable() {
+        Package::PortableZip
+    } else {
+        Package::Installer
+    }
+}
+
+/// Whether xpando can install an update by itself. Windows (the NSIS installer, or for the
+/// portable copy the signed zip) and macOS (the app bundle) always can; on Linux only the
+/// AppImage can replace itself.
 fn can_self_update() -> bool {
+    // The portable copy is Windows only; elsewhere it has nothing to unpack, so it opens the page.
+    if portable::is_portable() {
+        return cfg!(windows);
+    }
     cfg!(windows) || cfg!(target_os = "macos") || std::env::var_os("APPIMAGE").is_some()
 }
 
@@ -305,16 +328,34 @@ async fn install(app: &AppHandle, version: &str) -> Result<InstallOutcome, Strin
     // checked the address; it is checked again here because it is what gets fetched.
     update::validate_download_url(&update.manifest.url, &update.tag, &update.manifest.name)?;
     let endpoint = tauri::Url::parse(&update.manifest.url).map_err(|e| e.to_string())?;
-    let updater = app
-        .updater_builder()
+    // The portable copy reads the entry of the portable zip (`windows-x86_64-portable`) of the
+    // same signed list; the plugin's own lookup would give it the installer.
+    let mut builder = app.updater_builder();
+    if package() == Package::PortableZip {
+        builder = builder.target("windows-x86_64-portable");
+    }
+    let updater = builder
         .endpoints(vec![endpoint])
         .and_then(|b| b.build())
         .map_err(|e| explain_updater_error(&e))?;
-    let found = updater
-        .check()
-        .await
-        .map_err(|e| explain_updater_error(&e))?
-        .ok_or("The signed update list of this release has no update for this computer.")?;
+    let found = match updater.check().await {
+        Ok(Some(found)) => found,
+        // A release made before the zip was signed has no entry for it: send the user to the
+        // page, as the portable copy did before it could update itself.
+        Err(
+            tauri_plugin_updater::Error::TargetNotFound(_)
+            | tauri_plugin_updater::Error::TargetsNotFound(_),
+        ) if package() == Package::PortableZip => {
+            open_release_page(&update.release_url)?;
+            return Ok(InstallOutcome::OpenedPage);
+        }
+        Err(e) => return Err(explain_updater_error(&e)),
+        Ok(None) => {
+            return Err(
+                "The signed update list of this release has no update for this computer.".into(),
+            )
+        }
+    };
     // The signed manifest must describe the version that was offered.
     let wanted = Version::parse(version)?;
     if found.version != wanted.semver() {
@@ -339,6 +380,14 @@ async fn install(app: &AppHandle, version: &str) -> Result<InstallOutcome, Strin
     progress("verifying", total, total);
     progress("starting", total, total);
     #[cfg(windows)]
+    if package() == Package::PortableZip {
+        found
+            .verify(&bytes)
+            .map_err(|e| explain_updater_error(&e))?;
+        install_portable(app, &bytes).await?;
+        return Ok(InstallOutcome::Restarted);
+    }
+    #[cfg(windows)]
     tauri::async_runtime::spawn_blocking(stop_engine)
         .await
         .map_err(|e| e.to_string())?;
@@ -352,6 +401,32 @@ async fn install(app: &AppHandle, version: &str) -> Result<InstallOutcome, Strin
     } else {
         InstallOutcome::Installed
     })
+}
+
+/// Replaces the portable copy's own files with the (already verified) zip and starts the new
+/// version. A failure leaves everything as it was and the engine is started again.
+#[cfg(windows)]
+async fn install_portable(app: &AppHandle, zip: &[u8]) -> Result<(), String> {
+    let handle = app.clone();
+    let zip = zip.to_vec();
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let app_dir = crate::portable_update::app_dir()?;
+        let work = WorkDir::new()?;
+        let file = work.path.join("portable.zip");
+        fs::write(&file, &zip).map_err(|e| format!("Could not save the update: {e}"))?;
+        let applied = crate::portable_update::apply(&file, &app_dir, stop_engine);
+        if applied.is_err() {
+            // The engine was stopped for the swap; the copy is still the old, intact one.
+            crate::engine_run::start_if_wanted(&handle);
+        }
+        applied?;
+        crate::portable_update::relaunch(&app_dir)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    // The new copy is starting; this one closes.
+    app.exit(0);
+    Ok(())
 }
 
 /// Stops xpando's engine process so the installer can replace its file. It asks politely
@@ -384,7 +459,11 @@ fn open_release_page(url: &str) -> Result<(), String> {
     }
     #[cfg(target_os = "macos")]
     let opener = "open";
-    #[cfg(not(target_os = "macos"))]
+    // Explorer takes the address as it is; going through `cmd /c start` would let a `&` in it
+    // be read as a second command.
+    #[cfg(windows)]
+    let opener = "explorer";
+    #[cfg(not(any(target_os = "macos", windows)))]
     let opener = "xdg-open";
     Command::new(opener)
         .arg(url)
@@ -518,7 +597,31 @@ fn curl_path() -> Option<PathBuf> {
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
-        Some(PathBuf::from("curl"))
+        // Linux: a stock desktop install often has no curl, so check that it is there (fixed
+        // places first, then the search path) instead of failing later with "No such file".
+        ["/usr/bin/curl", "/bin/curl", "/usr/local/bin/curl"]
+            .iter()
+            .map(PathBuf::from)
+            .find(|p| p.is_file())
+            .or_else(|| find_in_path("curl"))
+    }
+}
+
+/// The first regular file called `name` in a folder of the search path.
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn find_in_path(name: &str) -> Option<PathBuf> {
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join(name))
+        .find(|p| p.is_file())
+}
+
+/// What to tell the user when `curl` is missing.
+fn curl_missing_message() -> String {
+    if cfg!(target_os = "linux") {
+        "xpando needs the curl program to check for updates, and it was not found. Install it (on Ubuntu or Debian: sudo apt install curl) and try again.".into()
+    } else {
+        "xpando needs the curl program to check for updates, and it was not found.".into()
     }
 }
 
@@ -562,9 +665,7 @@ fn request_once(
             .env("XPANDO_UA", USER_AGENT);
         false
     } else {
-        return Err(
-            "xpando needs the curl program to check for updates, and it was not found.".into(),
-        );
+        return Err(curl_missing_message());
     };
     quiet(&mut cmd);
     let mut child = cmd

@@ -1,0 +1,8 @@
+{
+  "uuid": "xpando-focus@xpando.app",
+  "name": "xpando focused window",
+  "description": "Tells xpando which app has the focus (GNOME Shell 45 and later), so phrases limited to some apps work on Wayland. Writes the focused window's class, title and process id to a file in your private runtime folder. Nothing is sent anywhere.",
+  "shell-version": ["45", "46", "47", "48"],
+  "url": "https://github.com/ultimatejimmy/xpando",
+  "version": 1
+}

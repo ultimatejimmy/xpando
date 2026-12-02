@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, Info } from "lucide-react";
 import { listWords } from "./richtextUtil";
 import "./richtext.css";
+import { t } from "./translations/useTranslation";
 
 interface HtmlConversion {
   html: string;
@@ -53,7 +54,7 @@ export function BodyModeSwitch({ mode, body, onSwitch }: SwitchProps) {
     }
     try {
       const c = await invoke<HtmlConversion>("plain_to_html", { text: body });
-      setNote(c.lost.length > 0 ? `Changed while converting: ${listWords(c.lost)}.` : null);
+      setNote(c.lost.length > 0 ? t("Changed while converting: {words}.", { words: listWords(c.lost) }) : null);
       finish("rich", c.html, "plain", body);
     } catch (e) {
       setError(String(e));
@@ -85,23 +86,23 @@ export function BodyModeSwitch({ mode, body, onSwitch }: SwitchProps) {
 
   return (
     <div className="rt-switch-wrap">
-      <div className="rt-switch" role="group" aria-label="Text format">
+      <div className="rt-switch" role="group" aria-label={t("Text format")}>
         <button type="button" className="rt-seg" aria-pressed={mode === "plain"} onClick={() => mode !== "plain" && void toPlain(false)}>
-          Plain text
+          {t("Plain text")}
         </button>
         <button type="button" className="rt-seg" aria-pressed={mode === "rich"} onClick={() => mode !== "rich" && void toRich()}>
-          Rich text
+          {t("Rich text")}
         </button>
       </div>
       {pending && (
         <div className="rt-confirm" role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
-          <span className="grow">Plain text can't hold {listWords(pending.lost)}. Switching removes it.</span>
+          <span className="grow">{t("Plain text can't hold {words}. Switching removes it.", { words: listWords(pending.lost) })}</span>
           <button type="button" className="btn" onClick={() => void toPlain(true)}>
-            Switch to plain text
+            {t("Switch to plain text")}
           </button>
           <button type="button" className="btn" onClick={() => setPending(null)}>
-            Keep rich text
+            {t("Keep rich text")}
           </button>
         </div>
       )}

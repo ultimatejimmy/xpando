@@ -76,6 +76,24 @@ pub fn populate_default_config(config_dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Makes sure `config/default.yml` exists, creating only that file. Espanso refuses to load
+/// without it, and a host app (xpando) that starts the daemon directly on a new data folder
+/// never goes through the launcher that creates it. Sample phrases are left to the caller.
+pub fn ensure_default_config_file(config_dir: &Path) -> Result<()> {
+    let sub_config_dir = config_dir.join("config");
+    std::fs::create_dir_all(&sub_config_dir)?;
+    let default_file = sub_config_dir.join("default.yml");
+    let default_file_yaml = sub_config_dir.join("default.yaml");
+    if !default_file.is_file() && !default_file_yaml.is_file() {
+        info!(
+            "populating default.yml file with initial content: {}",
+            default_file.display()
+        );
+        std::fs::write(default_file, DEFAULT_CONFIG_FILE_CONTENT)?;
+    }
+    Ok(())
+}
+
 pub struct ConfigLoadResult {
     pub config_store: Box<dyn ConfigStore>,
     pub match_store: Box<dyn MatchStore>,

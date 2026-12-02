@@ -1,11 +1,16 @@
 mod advanced;
+mod appdetect;
 mod apps;
 mod data;
 mod edit;
 mod engine;
 mod engine_run;
 mod folders;
+mod portable;
+#[cfg(windows)]
+mod portable_update;
 mod richtext;
+mod stats;
 mod update;
 mod vars;
 mod yamledit;
@@ -25,19 +30,42 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let handle = app.handle().clone();
+            data::repair_old_samples(&handle);
+            // A portable copy that just updated itself: delete the files it moved aside.
+            #[cfg(windows)]
+            if portable::is_portable() {
+                if let Ok(dir) = portable_update::app_dir() {
+                    std::thread::spawn(move || {
+                        // The old copy needs a moment to exit before its files can go.
+                        std::thread::sleep(std::time::Duration::from_secs(5));
+                        portable_update::clean_up(&dir);
+                    });
+                }
+            }
             if std::env::args().any(|a| a == engine_run::BACKGROUND_FLAG) {
                 // Start at sign-in: only the engine, no window.
                 std::thread::spawn(move || {
                     engine_run::start_if_wanted(&handle);
+                    // Only a couple of tries: this process quits as soon as the engine is up.
+                    appdetect::enable_if_needed(2);
                     handle.exit(0);
                 });
             } else {
                 // The window is not created from the config alone, so the sign-in start above
                 // never loads a web view.
                 if let Some(cfg) = app.config().app.windows.first() {
-                    tauri::WebviewWindowBuilder::from_config(app.handle(), cfg)?.build()?;
+                    let mut window = tauri::WebviewWindowBuilder::from_config(app.handle(), cfg)?;
+                    // Portable: keep the web view's cache next to the app, not in the profile.
+                    if let Some(dir) = portable::webview_dir() {
+                        window = window.data_directory(dir);
+                    }
+                    window.build()?;
                 }
-                std::thread::spawn(move || engine_run::start_if_wanted(&handle));
+                std::thread::spawn(|| appdetect::enable_if_needed(10));
+                std::thread::spawn(move || {
+                    engine_run::start_if_wanted(&handle);
+                    engine_run::watch_engine(&handle);
+                });
             }
             Ok(())
         })
@@ -63,7 +91,11 @@ pub fn run() {
             engine_run::engine_run_state,
             engine_run::engine_start,
             engine_run::engine_stop,
+            engine_run::engine_grant_permission,
+            appdetect::app_detection_state,
+            appdetect::app_detection_enable,
             engine_run::engine_restart,
+            engine_run::engine_quit,
             engine_run::engine_set_at_login,
             engine_run::search_shortcut_get,
             engine_run::search_shortcut_set,
@@ -97,6 +129,10 @@ pub fn run() {
             apps::list_installed_programs,
             apps::app_icons,
             apps::pick_program,
+            stats::stats_summary,
+            stats::stats_save_settings,
+            stats::stats_set_enabled,
+            stats::stats_reset,
             richtext::save_rich_phrase,
             richtext::create_rich_phrase,
             richtext::sanitize_html,

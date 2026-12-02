@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { CircleHelp } from "lucide-react";
+import { t } from "./translations/useTranslation";
 
 /**
  * A small "?" button that shows a longer explanation when asked. Keeps a screen calm: the
@@ -17,8 +18,8 @@ export function HelpTip({ label, children }: { label: string; children: ReactNod
         className="help-btn"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={`More about: ${label}`}
-        title="More about this"
+        aria-label={t("More about: {label}", { label })}
+        title={t("More about this")}
         onClick={() => setOpen((o) => !o)}
       >
         <CircleHelp size={16} aria-hidden="true" />

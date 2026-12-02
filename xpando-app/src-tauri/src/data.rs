@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use xpando_core::datadir::{self, ChangeResult, DataInfo, Env, PathCheck, Settings};
 use xpando_core::import::{self, ImportPreview};
 use xpando_core::CopyReport;
@@ -14,7 +14,7 @@ use xpando_core::CopyReport;
 /// Where the settings file lives: the app's own config folder, never the data folder, so it
 /// stays put when the data folder is changed.
 fn settings_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path().app_config_dir().map_err(|e| e.to_string())
+    crate::portable::settings_dir(app)
 }
 
 fn settings(app: &AppHandle) -> Result<Settings, String> {
@@ -406,6 +406,33 @@ mod tests {
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
     }
 
+    /// Every sample entry can be edited by xpando (a real line break inside the text of `:sig` once
+    /// made the whole file "not safe to edit", which blocked Works in and every other change).
+    #[test]
+    fn the_sample_file_can_be_edited() {
+        for i in 0..3 {
+            xpando_core::edit::take_entry(SAMPLES, i).unwrap_or_else(|e| panic!("entry {i}: {e}"));
+        }
+    }
+
+    #[test]
+    fn an_old_broken_sample_file_is_repaired_but_edited_ones_are_left_alone() {
+        let broken = SAMPLES.replace(r"Best regards,\nYour Name", "Best regards,\nYour Name");
+        assert_ne!(broken, SAMPLES);
+        assert_eq!(repaired_samples(&broken).as_deref(), Some(SAMPLES));
+        assert_eq!(
+            repaired_samples(&broken.replace('\n', "\r\n")).as_deref(),
+            Some(SAMPLES)
+        );
+        // Anything else, including an already good file or one the person changed, is not touched.
+        assert_eq!(repaired_samples(SAMPLES), None);
+        assert_eq!(
+            repaired_samples(&format!("{broken}  - trigger: \":mine\"\n")),
+            None
+        );
+        assert_eq!(repaired_samples(""), None);
+    }
+
     #[test]
     fn script_takes_values_from_environment_only() {
         assert!(WINDOWS_PICKER_SCRIPT.contains("$env:XPANDO_PICK_START"));
@@ -421,7 +448,7 @@ const SAMPLES: &str = "matches:
     xpando_folder: \"Samples\"
 
   - trigger: \":sig\"
-    replace: \"Best regards,\nYour Name\"
+    replace: \"Best regards,\\nYour Name\"
     xpando_folder: \"Samples\"
 
   - trigger: \":date\"
@@ -433,6 +460,32 @@ const SAMPLES: &str = "matches:
           format: \"%B %d, %Y\"
     xpando_folder: \"Samples\"
 ";
+
+/// The sample file as older versions wrote it had a real line break inside `:sig`, which xpando
+/// cannot edit safely (and which folded into a space). Gives the fixed text when `current` is
+/// exactly that old file, and nothing for any other text, so a file the person changed is never
+/// touched.
+fn repaired_samples(current: &str) -> Option<String> {
+    let broken = SAMPLES.replace(r"Best regards,\nYour Name", "Best regards,\nYour Name");
+    (current.replace("\r\n", "\n") == broken).then(|| SAMPLES.to_string())
+}
+
+/// Called when the app starts, before the window loads (the window only asks for samples on a
+/// first run, so people who already have them would never get the repair otherwise). Rewrites the
+/// sample file only when it is exactly the old broken one, see `repaired_samples`.
+pub fn repair_old_samples(app: &AppHandle) {
+    let Ok(dir) = data_dir(app) else { return };
+    if !dir.join(SAMPLES_MARKER).exists() {
+        return;
+    }
+    let base = dir.join("match").join("base.yml");
+    if let Some(fixed) = std::fs::read_to_string(&base)
+        .ok()
+        .and_then(|text| repaired_samples(&text))
+    {
+        let _ = std::fs::write(&base, fixed);
+    }
+}
 
 /// On a first run with nothing to import, adds a few sample phrases in a sample folder (once).
 /// Returns whether it did.

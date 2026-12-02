@@ -17,6 +17,7 @@ xpando adds a modern phrase manager to [espanso](https://espanso.org), the open 
 * **Macros.** Insert today's date, what you copied last, a random pick, a choice list and more. See [Macros](2.4-Macros).
 * **Folders and per-app phrases.** File phrases in folders, and make a phrase work only in certain programs. See [Folders and Apps](2.5-Folders-and-Apps).
 * **Search.** Find phrases fast, in the window, or press a keyboard shortcut (Alt+Space by default) in any program for a quick search box. See [Search](2.6-Search) and [Quick Search](2.7-Quick-Search).
+* **Your savings.** See how much typing time xpando saves you, as hours and money. See [Your Savings](2.8-Your-Savings).
 * **Safe edits.** Your phrases stay in plain files. xpando saves them carefully and refuses to overwrite a file that changed underneath it.
 * **An Advanced switch** for power users: the YAML source, trigger conflicts, every option. See [Advanced Mode](3.1-Advanced-Mode).
 
@@ -47,7 +48,7 @@ Already using espanso? See [Migrating from espanso](4.4-Migrating-from-espanso).
 
 **Getting started:** [Installation](1.1-Installation), [Getting Started](1.2-Getting-Started)
 
-**Using xpando:** [The Phrase Manager](2.1-The-Phrase-Manager), [Writing Phrases](2.2-Writing-Phrases), [Rich Text](2.3-Rich-Text), [Macros](2.4-Macros), [Folders and Apps](2.5-Folders-and-Apps), [Search](2.6-Search), [Quick Search](2.7-Quick-Search)
+**Using xpando:** [The Phrase Manager](2.1-The-Phrase-Manager), [Writing Phrases](2.2-Writing-Phrases), [Rich Text](2.3-Rich-Text), [Macros](2.4-Macros), [Folders and Apps](2.5-Folders-and-Apps), [Search](2.6-Search), [Quick Search](2.7-Quick-Search), [Your Savings](2.8-Your-Savings)
 
 **Power tools:** [Advanced Mode](3.1-Advanced-Mode), [Trigger Conflicts](3.2-Trigger-Conflicts)
 

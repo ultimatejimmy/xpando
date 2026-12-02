@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { FolderPlus, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Dialog, Problem, errorText, useDialog } from "./FolderManager";
 import { sameFolder } from "./folderNames";
+import { t } from "./translations/useTranslation";
 
 /** What a folder dialog needs to know about the folders that exist. */
 interface Existing {
@@ -11,10 +12,12 @@ interface Existing {
 
 function nameProblem(name: string, existing: string[], current: string | null): string | null {
   const n = name.trim();
-  if (n === "") return "Enter a name for the folder.";
-  if ([...n].length > 60) return "A folder name can have at most 60 characters.";
-  if (/[\u0000-\u001f]/.test(n)) return "A folder name cannot contain control characters.";
-  if (!sameFolder(n, current) && existing.some((e) => sameFolder(e, n))) return `There is already a folder called “${n}”.`;
+  if (n === "") return t("Enter a folder name.");
+  if ([...n].length > 60) return t("Folder names cannot be longer than 60 characters.");
+  if (/[\u0000-\u001f]/.test(n)) return t("Folder names cannot contain control characters.");
+  if (!sameFolder(n, current) && existing.some((e) => sameFolder(e, n))) {
+    return t("A folder named \"{name}\" already exists.", { name: n });
+  }
   return null;
 }
 
@@ -25,12 +28,12 @@ export function NewFolderLabelButton({ names, onCreate }: Existing & { onCreate:
     <>
       <button type="button" className="btn fm-new" onClick={() => setOpen(true)}>
         <FolderPlus size={16} aria-hidden="true" />
-        New folder
+        {t("New folder")}
       </button>
       {open && (
         <NameDialog
-          title="New folder"
-          action="Create folder"
+          title={t("New folder")}
+          action={t("Create folder")}
           initial=""
           current={null}
           names={names}
@@ -83,7 +86,7 @@ function NameDialog({
   return (
     <Dialog title={title} labelId={titleId} dialog={dialog}>
       <form onSubmit={submit} className="fm-form">
-        <label htmlFor={fieldId}>Folder name</label>
+        <label htmlFor={fieldId}>{t("Folder name")}</label>
         <input
           id={fieldId}
           className="field"
@@ -95,10 +98,10 @@ function NameDialog({
         {error && <Problem message={error} />}
         <div className="fm-buttons">
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? "Saving…" : action}
+            {busy ? t("Saving...") : action}
           </button>
           <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-            Cancel
+            {t("Cancel")}
           </button>
         </div>
       </form>
@@ -144,8 +147,8 @@ export function FolderLabelMenu({
       <button
         type="button"
         className="btn btn-icon"
-        aria-label="Folder options"
-        title="Folder options"
+        aria-label={t("Folder options")}
+        title={t("Folder options")}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={`${uid}-menu`}
@@ -154,7 +157,7 @@ export function FolderLabelMenu({
         <MoreHorizontal size={18} aria-hidden="true" />
       </button>
       {open && (
-        <div className="fm-menu-list" role="menu" id={`${uid}-menu`} aria-label="Folder options">
+        <div className="fm-menu-list" role="menu" id={`${uid}-menu`} aria-label={t("Folder options")}>
           <button
             type="button"
             role="menuitem"
@@ -165,7 +168,7 @@ export function FolderLabelMenu({
             }}
           >
             <Pencil size={16} aria-hidden="true" />
-            Rename folder
+            {t("Rename folder")}
           </button>
           <button
             type="button"
@@ -177,14 +180,14 @@ export function FolderLabelMenu({
             }}
           >
             <Trash2 size={16} aria-hidden="true" />
-            Delete folder
+            {t("Delete folder")}
           </button>
         </div>
       )}
       {which === "rename" && (
         <NameDialog
-          title="Rename folder"
-          action="Rename"
+          title={t("Rename folder")}
+          action={t("Rename")}
           initial={name}
           current={name}
           names={names}
@@ -224,19 +227,25 @@ function DeleteDialog({
     }
   }
   return (
-    <Dialog title={`Delete the folder “${name}”?`} labelId={titleId} dialog={dialog}>
+    <Dialog
+      title={t("Delete the folder \"{name}\"?", { name })}
+      labelId={titleId}
+      dialog={dialog}
+    >
       <p>
         {count === 0
-          ? "The folder is empty."
-          : `Its ${count} ${count === 1 ? "phrase is" : "phrases are"} not deleted. ${count === 1 ? "It stays" : "They stay"} in your list, in no folder.`}
+          ? t("The folder is empty.")
+          : count === 1
+            ? t("Its phrase will not be deleted. It will remain in your list without a folder.")
+            : t("Its {count} phrases will not be deleted. They will remain in your list without a folder.", { count })}
       </p>
       {error && <Problem message={error} />}
       <div className="fm-buttons">
         <button type="button" className="btn btn-danger" onClick={() => void go()} disabled={busy}>
-          {busy ? "Deleting…" : "Delete folder"}
+          {busy ? t("Deleting...") : t("Delete folder")}
         </button>
         <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>

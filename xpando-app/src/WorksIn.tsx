@@ -2,6 +2,8 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, MoveRight, Undo2, X } from "lucide-react";
 import { AppPicker } from "./AppPicker";
+import { t } from "./translations/useTranslation";
+import { useAppDetection } from "./EnginePanels";
 import { CONFLICT_PREFIX, ChangeList, Dialog, Problem, errorText, useDialog, type Change, type FolderInfo } from "./FolderManager";
 import { allAppsFolders, rememberOrigin, returnFolder, worksIn, worksInLabel, type Origins } from "./worksInLogic";
 
@@ -105,6 +107,7 @@ export function WorksIn({
   pinFolder?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const detection = useAppDetection().state;
   const info = infos[folder.file];
   const current = worksIn(info);
   const label = info ? worksInLabel(current) : "…";
@@ -116,7 +119,7 @@ export function WorksIn({
       disabled={!info || !!blocked}
       title={blocked}
     >
-      Change
+      {t("Change")}
     </button>
   );
   const dialog = open && info && (
@@ -139,36 +142,41 @@ export function WorksIn({
           <span className="wi-box-text">{label}</span>
           {change}
         </div>
-        {blocked && <p className="wi-note">Save or cancel your changes to change this.</p>}
+        {blocked && <p className="wi-note">{t("Save or cancel your changes to change this.")}</p>}
         {dialog}
       </div>
     );
   }
   return (
     <div className="wi">
-      <h3 className="detail-meta">Works in</h3>
+      <h3 className="detail-meta">{t("Works in")}</h3>
       <p className="wi-line">
         {label}
         {change}
       </p>
       {current.kind === "custom" && (
         <p className="wi-note">
-          Its folder “{folder.name}” is limited in a way set up by hand (for example by a window title). Changing this
-          moves the phrase to another folder.
+          {t(
+            "Its folder “{name}” is limited in a way set up by hand (for example by a window title). Changing this moves the phrase to another folder.",
+            { name: folder.name },
+          )}
         </p>
       )}
+      {current.kind === "apps" && detection?.applicable && !detection.on && (
+        <p className="wi-note">{t("This desktop only tells xpando which app you are in when App detection is on. Turn it on in Settings, or this phrase will not expand.")}</p>
+      )}
       {current.kind === "nowhere" && (
-        <p className="wi-note">No setting loads the folder “{folder.name}”, so this phrase does not expand.</p>
+        <p className="wi-note">{t("No setting loads the folder “{name}”, so this phrase does not expand.", { name: folder.name })}</p>
       )}
       {current.kind === "except" && (
-        <p className="wi-note">The folder “{folder.name}” works everywhere except in some apps.</p>
+        <p className="wi-note">{t("The folder “{name}” works everywhere except in some apps.", { name: folder.name })}</p>
       )}
       {advanced && info && (
         <p className="wi-note">
-          Stored in the folder <code>match/{folder.file}</code>
+          {t("Stored in the folder")} <code>match/{folder.file}</code>
           {info.configs.length > 0 && (
             <>
-              ; loaded by {info.configs.map((c, i) => <span key={c}>{i > 0 && ", "}<code>config/{c}</code></span>)}
+              {t("; loaded by")} {info.configs.map((c, i) => <span key={c}>{i > 0 && ", "}<code>config/{c}</code></span>)}
             </>
           )}
           .
@@ -276,16 +284,16 @@ function WorksInDialog({
   const problem = error ?? previewError;
 
   return (
-    <Dialog title={`Where should “${phrase.name}” work?`} labelId={`${uid}-title`} dialog={dialog}>
+    <Dialog title={t("Where should “{name}” work?", { name: phrase.name })} labelId={`${uid}-title`} dialog={dialog}>
       <fieldset className="fm-radios">
-        <legend className="fm-legend">Works in</legend>
+        <legend className="fm-legend">{t("Works in")}</legend>
         <label className="fm-radio">
           <input type="radio" name={`${uid}-mode`} checked={mode === "all"} onChange={() => setMode("all")} />
-          All apps
+          {t("All apps")}
         </label>
         <label className="fm-radio">
           <input type="radio" name={`${uid}-mode`} checked={mode === "apps"} onChange={() => setMode("apps")} />
-          Only these apps
+          {t("Only these apps")}
         </label>
       </fieldset>
 
@@ -301,10 +309,10 @@ function WorksInDialog({
       )}
 
       {mode === "all" && current.kind === "all" && (
-        <p className="fm-help">This phrase already works in all apps.</p>
+        <p className="fm-help">{t("This phrase already works in all apps.")}</p>
       )}
       <div className="wi-result" aria-live="polite">
-        {place && !preview && !problem && <p className="fm-help">Checking…</p>}
+        {place && !preview && !problem && <p className="fm-help">{t("Checking…")}</p>}
         {preview && !preview.unchanged && !blockedText && <p>{preview.notice}</p>}
         {preview?.unchanged && <p className="fm-help">{preview.notice}</p>}
         {preview && preview.warnings.length > 0 && (
@@ -327,7 +335,7 @@ function WorksInDialog({
         )}
         {advanced && preview && preview.changes.length > 0 && !blockedText && (
           <>
-            <p className="fm-help">Files that will change (a backup copy is kept the first time):</p>
+            <p className="fm-help">{t("Files that will change (a backup copy is kept the first time):")}</p>
             <ChangeList changes={preview.changes} />
           </>
         )}
@@ -349,10 +357,10 @@ function WorksInDialog({
       <div className="fm-buttons">
         <button type="button" className="btn btn-primary" onClick={() => void move()} disabled={!canMove}>
           <MoveRight size={16} aria-hidden="true" />
-          {busy ? "Saving…" : "Save"}
+          {busy ? t("Saving…") : t("Save")}
         </button>
         <button type="button" className="btn" onClick={dialog.close} disabled={busy}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>
@@ -378,13 +386,13 @@ export function MovedNotice({
   return (
     <div className="wi-toast" role="status">
       <span>
-        Changed where “{phraseName}” works.
+        {t("Changed where “{name}” works.", { name: phraseName })}
       </span>
       <button type="button" className="btn" onClick={onUndo} disabled={busy}>
         <Undo2 size={16} aria-hidden="true" />
-        {busy ? "Undoing…" : "Undo"}
+        {busy ? t("Undoing…") : t("Undo")}
       </button>
-      <button type="button" className="btn" onClick={onClose} aria-label="Dismiss this message">
+      <button type="button" className="btn" onClick={onClose} aria-label={t("Dismiss this message")}>
         <X size={16} aria-hidden="true" />
       </button>
       {error && <Problem message={error} />}
@@ -410,13 +418,13 @@ export function NewPhraseWorksIn({
   advanced: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const label = value ? worksInLabel({ kind: "apps", exes: value.exes }) : "All apps";
+  const label = value ? worksInLabel({ kind: "apps", exes: value.exes }) : t("All apps");
   return (
     <div className="wi wi-compact">
       <div className="wi-box">
         <span className="wi-box-text">{label}</span>
         <button type="button" className="wi-change" onClick={() => setOpen(true)}>
-          Change
+          {t("Change")}
         </button>
       </div>
       {open && (
@@ -444,16 +452,16 @@ function NewPlaceDialog({
   const [names, setNames] = useState<string[]>(value?.names ?? []);
   const canUse = mode === "all" || exes.length > 0;
   return (
-    <Dialog title="Where should this phrase work?" labelId={`${uid}-title`} dialog={dialog}>
+    <Dialog title={t("Where should this phrase work?")} labelId={`${uid}-title`} dialog={dialog}>
       <fieldset className="fm-radios">
-        <legend className="fm-legend">Works in</legend>
+        <legend className="fm-legend">{t("Works in")}</legend>
         <label className="fm-radio">
           <input type="radio" name={`${uid}-mode`} checked={mode === "all"} onChange={() => setMode("all")} />
-          All apps
+          {t("All apps")}
         </label>
         <label className="fm-radio">
           <input type="radio" name={`${uid}-mode`} checked={mode === "apps"} onChange={() => setMode("apps")} />
-          Only these apps
+          {t("Only these apps")}
         </label>
       </fieldset>
       {mode === "apps" && (
@@ -476,10 +484,10 @@ function NewPlaceDialog({
             dialog.close();
           }}
         >
-          Use this
+          {t("Use this")}
         </button>
         <button type="button" className="btn" onClick={dialog.close}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </Dialog>

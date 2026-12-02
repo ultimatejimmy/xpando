@@ -1,0 +1,91 @@
+name: deb-check
+
+# Builds the Linux packages the way release.yml does and proves the .deb installs and starts on
+# clean Ubuntu 22.04, Ubuntu 24.04 and Debian 12 systems (scripts/check-deb.sh). Publishes nothing
+# and needs no secrets: updater signing is turned off. The built packages are kept for 7 days as a
+# workflow artifact, so they can be tried by hand. Also runnable by hand from the Actions tab.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/deb-check.yml"
+      - "scripts/check-deb.sh"
+      - "scripts/stage-linux-libs.sh"
+      - "scripts/build-engine.sh"
+      - "xpando-app/src-tauri/tauri.release.conf.json"
+      - "xpando-app/src-tauri/tauri.release.linux.conf.json"
+      - "xpando-app/src-tauri/linux/**"
+      - "xpando-app/src-tauri/gnome-extension/**"
+      - "xpando-app/src-tauri/src/engine_run.rs"
+      - "xpando-app/src-tauri/tauri.conf.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deb-check-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  deb:
+    name: build and check the .deb
+    # Same runner as release.yml: the oldest supported, so the packages link against an older glibc.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Install Linux system libraries for Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libssl-dev libxdo-dev \
+            libayatana-appindicator3-dev librsvg2-dev
+      - name: Install Linux libraries for the engine
+        run: |
+          sudo apt-get install -y libx11-dev libxtst-dev libxkbcommon-dev libdbus-1-dev 'libwxgtk3.*-dev'
+      - name: Build and stage the xpando engine
+        run: bash scripts/build-engine.sh
+      - name: Collect the libraries the .deb carries
+        run: bash scripts/stage-linux-libs.sh
+      - name: Install frontend dependencies (lockfile only, no install scripts)
+        working-directory: xpando-app
+        run: npm ci --ignore-scripts
+      # The release config with updater signing off, so no signing key is needed.
+      - name: Build the packages
+        working-directory: xpando-app
+        run: |
+          node -e '
+            const fs = require("fs");
+            fs.writeFileSync("src-tauri/tauri.deb-check.conf.json", JSON.stringify({ bundle: { createUpdaterArtifacts: false } }));
+          '
+          npx tauri build --ci --config src-tauri/tauri.release.conf.json --config src-tauri/tauri.release.linux.conf.json --config src-tauri/tauri.deb-check.conf.json --bundles appimage,deb -- --locked
+      - name: Collect the packages
+        run: |
+          mkdir out
+          find xpando-app/src-tauri/target -path '*/release/bundle/*' -type f \
+            \( -name '*.deb' -o -name '*.AppImage' \) -exec cp {} out/ \;
+          ls -l out
+          test -n "$(ls out/*.deb 2>/dev/null)" || { echo "no .deb was produced" >&2; exit 1; }
+      - name: Check the .deb on clean Ubuntu and Debian systems
+        run: bash scripts/check-deb.sh out/*.deb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux-packages
+          path: out/*
+          if-no-files-found: ignore
+          retention-days: 7

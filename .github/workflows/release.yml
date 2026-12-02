@@ -63,18 +63,22 @@ jobs:
             os: windows-latest
             bundles: nsis
             target_args: ""
+            config_args: ""
             rust_targets: ""
           - name: macos
             os: macos-latest
             # dmg for manual downloads; app makes the signed .app.tar.gz the in-app updater installs.
             bundles: dmg,app
             target_args: "--target universal-apple-darwin"
+            config_args: ""
             rust_targets: "aarch64-apple-darwin x86_64-apple-darwin"
           - name: linux
             # Oldest supported runner, so the AppImage links against an older glibc.
             os: ubuntu-22.04
             bundles: appimage,deb
             target_args: ""
+            # The Linux package also carries the Wayland engine (see docs/xpando/WAYLAND.md).
+            config_args: "--config src-tauri/tauri.release.linux.conf.json"
             rust_targets: ""
     env:
       VERSION: ${{ needs.validate.outputs.version }}
@@ -111,6 +115,10 @@ jobs:
       # sidecar xpando-engine-<triple> that tauri.release.conf.json bundles.
       - name: Build and stage the xpando engine
         run: bash scripts/build-engine.sh
+      # The .deb carries the wxWidgets 3.0 libraries (newer distributions only have 3.2).
+      - name: Collect the libraries the .deb carries
+        if: runner.os == 'Linux'
+        run: bash scripts/stage-linux-libs.sh
       # No secrets are set on this job, so nothing here can read them.
       - name: Install frontend dependencies (lockfile only, no install scripts)
         working-directory: xpando-app
@@ -123,9 +131,10 @@ jobs:
         env:
           BUNDLES: ${{ matrix.bundles }}
           TARGET_ARGS: ${{ matrix.target_args }}
+          CONFIG_ARGS: ${{ matrix.config_args }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npx tauri build --ci --config src-tauri/tauri.release.conf.json --bundles "$BUNDLES" $TARGET_ARGS -- --locked
+        run: npx tauri build --ci --config src-tauri/tauri.release.conf.json $CONFIG_ARGS --bundles "$BUNDLES" $TARGET_ARGS -- --locked
       - name: Stage artifacts under the human version
         run: |
           mkdir staged
@@ -146,6 +155,48 @@ jobs:
           if [ "$found" -eq 0 ]; then echo "no installers were produced" >&2; exit 1; fi
           if [ "$signed" -eq 0 ]; then echo "no signatures were produced (are the signing secrets set?)" >&2; exit 1; fi
           ls -l staged
+      # The portable copy: the same app and engine as the installer, as a zip to unpack. The
+      # `xpando.portable` file next to the app switches on portable mode (see portable.rs). It is
+      # also an update package: it is signed in the next step.
+      - name: Build the portable zip
+        if: runner.os == 'Windows'
+        run: |
+          dir="xpando_${VERSION}_x64-portable"
+          release=xpando-app/src-tauri/target/release
+          mkdir "$dir"
+          # The installer renames the app to its product name; do the same here.
+          cp "$release/xpando-app.exe" "$dir/xpando.exe"
+          cp "$release/xpando-engine.exe" "$dir/xpando-engine.exe"
+          : > "$dir/xpando.portable"
+          cp xpando-app/portable/README.txt "$dir/README.txt"
+          7z a -tzip "staged/${dir}.zip" "$dir"
+          listing="$(7z l -ba "staged/${dir}.zip")"
+          echo "$listing"
+          for f in xpando.exe xpando-engine.exe xpando.portable README.txt; do
+            echo "$listing" | grep -qF "$f" || { echo "$f is missing from the portable zip" >&2; exit 1; }
+          done
+      # The portable copy updates itself from this zip, so it is signed like the installer and
+      # listed in latest.json as `windows-x86_64-portable`. Only the signing tool runs here (the
+      # CLI installed by `npm ci` above; nothing is installed in this step).
+      - name: Sign the portable zip
+        if: runner.os == 'Windows'
+        working-directory: xpando-app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          zip="../staged/xpando_${VERSION}_x64-portable.zip"
+          npx --no-install tauri signer sign "$zip"
+          test -s "${zip}.sig" || { echo "the portable zip was not signed" >&2; exit 1; }
+      # A .deb that does not start on a clean system is worse than none, so a failing one is
+      # dropped from the release (the AppImage is unaffected) and the failure is shown as an error.
+      - name: Check the .deb on clean Ubuntu and Debian systems
+        if: runner.os == 'Linux'
+        run: |
+          if ! bash scripts/check-deb.sh "staged/xpando_${VERSION}_amd64.deb"; then
+            echo "::error::The .deb failed the clean-system check and is left out of this release."
+            rm -f "staged/xpando_${VERSION}_amd64.deb" "staged/xpando_${VERSION}_amd64.deb.sig"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installers-${{ matrix.name }}
