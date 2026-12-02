@@ -23,6 +23,7 @@
   // Which release file belongs to which button.
   var ASSET_MATCHERS = {
     windows: /_x64-setup\.exe$/i,
+    portable: /_x64-portable\.zip$/i,
     macos: /_universal\.dmg$/i,
     deb: /_amd64\.deb$/i,
     appimage: /_amd64\.AppImage$/i,

@@ -80,8 +80,18 @@ chmod +x xpando_<version>_amd64.AppImage
 Good to know:
 
 * The engine needs the wxWidgets 3 GTK library from your distribution. How the `.deb` and AppImage provide it is still an open item in the project notes, so if xpando will not start, install that library and try again (the package name differs between distributions).
-* Wayland support is experimental, as in espanso.
+* The `.deb` works on both X11 and Wayland sessions. The AppImage works on X11 only for now: on Wayland it shows a warning and phrases cannot expand, so use the `.deb` or choose an X11 session at the login screen (on Ubuntu: the gear icon, then **Ubuntu on Xorg**).
 * An AppImage can update itself. A copy installed from the `.deb` cannot. For it, xpando opens the release page in your browser. See [Updates](Updates).
+
+### Wayland and GNOME (`.deb`)
+
+Ubuntu uses Wayland by default. A normal X11 engine cannot see typing there, so the `.deb` also includes an engine made for Wayland, and xpando uses it automatically when it detects a Wayland session.
+
+* **Permission to read the keyboard.** On Wayland the engine reads the keyboard directly, which Linux only allows with a permission. The `.deb` sets it when it is installed. If it is missing (for example after the file was copied by hand), xpando shows a banner with an **Allow** button. Click it and enter your password once.
+* **Clipboard.** The `.deb` installs `wl-clipboard` for you; the engine uses it to paste.
+* **Phrases limited to some apps (Works in).** Wayland normally does not tell programs which app is in front. On **GNOME**, xpando installs a small extension for GNOME 42 to 48 that fixes this. After installing the `.deb`, **log out and back in once**, then open **Settings** and use **Turn on** next to **App detection**. The extension only writes the name, title and process of the app in front to a private file on your computer. Nothing is sent anywhere. Until App detection is on, phrases that work only in certain apps do not expand on GNOME.
+* **Other Wayland desktops.** KDE, Sway, Hyprland, labwc and Niri can tell xpando which app is in front if their helper program is installed (`kdotool`, `wlrctl` or `niri`). These desktops are not tested yet.
+* The GNOME 45 and later extension, and the **Turn on** button, have had little testing so far. Please report problems.
 
 ## Check your download
 

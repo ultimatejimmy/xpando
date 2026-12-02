@@ -6,7 +6,7 @@ xpando adds a modern phrase manager to [espanso](https://espanso.org), the open 
 
 ![A staged example: typing the triggers ;thx and ;sig in an email reply, and xpando replacing each one with the full phrase](images/expand.gif)
 
-> **Status: early development.** xpando works, but it is young. Expect rough edges and keep a backup of your phrases (see [Settings and Data Folder](Settings-and-Data-Folder)). Windows is the main target. macOS and Linux builds exist but get less testing.
+> **Status: early development.** xpando works, but it is young. Expect rough edges and keep a backup of your phrases (see [Settings and Data Folder](Settings-and-Data-Folder)). Windows is the main target (installer or portable zip). macOS and Linux builds exist but get less testing; on Linux the `.deb` also works on Wayland, including GNOME.
 
 [**Download the latest release**](https://github.com/ultimatejimmy/xpando/releases/latest)
 

@@ -94,6 +94,7 @@ If a program limit was written by hand in a way xpando does not manage (for exam
 * Programs are matched by file name (for example `winword.exe`), not by full path.
 * **Installed** works on Windows only. **Browse...** is tested on Windows. On Linux it needs `zenity`, and on macOS use **Open now**. The macOS and Linux versions of the picker have not been tested.
 * On macOS and Linux, **Open now** uses the list of running processes.
+* On Linux with Wayland, the desktop must tell xpando which app is in front. On GNOME that needs **App detection** turned on in **Settings** (see [Installation](Installation#wayland-and-gnome-deb)); until then, phrases limited to apps do not expand.
 * Only one app setting applies to the program in front at a time: the first matching app-specific one, otherwise the general one.
 * Files inside subfolders of `match` and installed packages cannot be changed here.
 
