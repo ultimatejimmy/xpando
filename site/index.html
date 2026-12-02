@@ -135,6 +135,7 @@
         </div>
 
         <div class="hero-notes">
+          <p data-only-os="windows" hidden>Prefer no installer? <a data-dl="portable" href="https://github.com/ultimatejimmy/xpando/releases/latest">Download the portable zip</a></p>
           <p><a href="#download">Other platforms and checksums</a> <span aria-hidden="true">&middot;</span> GPL-3.0 <span aria-hidden="true">&middot;</span> No account needed</p>
           <p class="status-note"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sparkles"/></svg><span>xpando is young and improving fast. Windows gets the most testing; macOS and Linux builds are published too.</span></p>
         </div>
@@ -495,7 +496,7 @@
         <details>
           <summary>Which platforms are supported? <svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevron-down"/></svg></summary>
           <div class="answer">
-            <p><strong>Windows</strong> is the primary platform and gets the most testing. <strong>macOS</strong> (a universal .dmg for Apple silicon and Intel) and <strong>Linux</strong> (.deb and .AppImage) builds are published too, but they get less hands-on testing, so expect more rough edges there. Wayland support on Linux is experimental.</p>
+            <p><strong>Windows</strong> is the primary platform and gets the most testing. <strong>macOS</strong> (a universal .dmg for Apple silicon and Intel) and <strong>Linux</strong> (.deb and .AppImage) builds are published too, but they get less hands-on testing, so expect more rough edges there. The .deb works on both Wayland and X11, including GNOME; the AppImage needs an X11 session. Windows also has a portable zip that needs no install.</p>
           </div>
         </details>
         <details>
@@ -508,7 +509,7 @@
         </details>
         <details>
           <summary>How do I uninstall it? <svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevron-down"/></svg></summary>
-          <div class="answer"><p>Remove xpando like any other app: on Windows, open Settings, Apps, Installed apps and choose Uninstall; on macOS, drag xpando from Applications to the Trash; on Linux, remove the .deb with your package manager or delete the AppImage. Your phrases are ordinary files in your data folder, so copy that folder first if you want to keep them.</p></div>
+          <div class="answer"><p>Remove xpando like any other app: on Windows, open Settings, Apps, Installed apps and choose Uninstall; on macOS, drag xpando from Applications to the Trash; on Linux, remove the .deb with your package manager delete the AppImage; for the Windows portable zip, choose Turn off and quit in Settings, then delete its folder. Your phrases are ordinary files in your data folder, so copy that folder first if you want to keep them.</p></div>
         </details>
         <details>
           <summary>Can I keep my phrases in OneDrive or Dropbox? <svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevron-down"/></svg></summary>
@@ -542,6 +543,13 @@
           <p class="file" data-file>Installer (.exe)</p>
           <a class="btn btn-primary" href="https://github.com/ultimatejimmy/xpando/releases/latest" data-dl="windows"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><span>Download .exe</span></a>
         </article>
+        <article class="dl-card" data-os="windows-portable">
+          <span class="os-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-package"/></svg></span>
+          <h3>Windows, portable</h3>
+          <p class="what">No install. Unpack the zip anywhere and run it. Your phrases stay in the same folder.</p>
+          <p class="file" data-file>Portable zip (.zip)</p>
+          <a class="btn btn-primary" href="https://github.com/ultimatejimmy/xpando/releases/latest" data-dl="portable"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><span>Download .zip</span></a>
+        </article>
         <article class="dl-card" data-os="macos">
           <span class="tag" hidden>For your computer</span>
           <span class="os-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-apple"/></svg></span>
@@ -562,7 +570,7 @@
           <span class="tag" hidden>Also for Linux</span>
           <span class="os-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-package"/></svg></span>
           <h3>Linux, .deb</h3>
-          <p class="what">For Debian, Ubuntu and similar. Installs with your package manager.</p>
+          <p class="what">For Debian, Ubuntu and similar. Installs with your package manager. The one to use on Wayland and GNOME.</p>
           <p class="file" data-file>Debian package (.deb)</p>
           <a class="btn btn-primary" href="https://github.com/ultimatejimmy/xpando/releases/latest" data-dl="deb"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><span>Download .deb</span></a>
         </article>
@@ -576,6 +584,10 @@
         <div class="note reveal">
           <h3><svg class="i" aria-hidden="true" focusable="false"><use href="#i-apple"/></svg> First time on a Mac</h3>
           <p>The app is not signed or notarized by Apple, so the first time, right-click xpando in Applications and choose <strong>Open</strong>. macOS also asks for Accessibility and Input Monitoring permission, because xpando has to see what you type to notice a trigger.</p>
+        </div>
+        <div class="note reveal">
+          <h3><svg class="i" aria-hidden="true" focusable="false"><use href="#i-terminal"/></svg> Linux on Wayland</h3>
+          <p>On Ubuntu with Wayland (the default), use the <strong>.deb</strong>. It includes an engine that types on Wayland and a small extension that lets phrases limited to certain apps work on GNOME. The AppImage needs an X11 session.</p>
         </div>
         <div class="note reveal">
           <h3><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sparkles"/></svg> Early versions</h3>

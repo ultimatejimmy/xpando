@@ -27,6 +27,7 @@ Where an update cannot be installed by xpando itself, the first button says **Do
 1. xpando downloads the update from xpando's releases on GitHub and shows the progress.
 2. It checks the update's **digital signature**. Every official update is signed with a private key that only the xpando maintainer has. The matching public key is built into the app. If the signature is missing or does not match, xpando discards the download and installs nothing.
 3. **Windows:** xpando stops its engine, starts the installer (a small progress window, no questions) and closes itself so the update can finish.
+   The **Windows portable** zip updates in place instead: it replaces the program files in its own folder and restarts, and `xpando-data` is kept.
 4. **macOS and Linux (AppImage):** xpando replaces the app in place. Close xpando and start it again to use the new version.
 5. **Linux, installed another way (for example from the `.deb`):** xpando cannot replace itself, so it opens the release page in your browser. Download and install from there.
 
