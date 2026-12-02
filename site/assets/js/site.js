@@ -76,6 +76,9 @@
 
   // Mark the visitor's own platform in the download section.
   function markYourSystem() {
+    all("[data-only-os]").forEach(function (el) {
+      if (el.getAttribute("data-only-os") === os) el.hidden = false;
+    });
     var wanted = { windows: ["windows"], macos: ["macos"], linux: ["linux-appimage", "linux-deb"] }[os];
     if (!wanted) return;
     all(".dl-card").forEach(function (card) {
