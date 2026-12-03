@@ -22,7 +22,7 @@ use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::convert::TryInto;
 
-use crate::gui::{FormField, FormUI};
+use crate::gui::{FormField, FormPreview, FormUI};
 
 use super::manager::ModuloManager;
 
@@ -54,6 +54,32 @@ impl FormUI for ModuloFormUI<'_> {
         &self,
         layout: &str,
         fields: &HashMap<String, FormField>,
+        preview: Option<&FormPreview>,
+    ) -> anyhow::Result<Option<HashMap<String, String>>> {
+        // xpando: its own window first; the native one when that is not available.
+        let result = match super::xpando_form::show(layout, convert_fields_into_object(fields), preview)? {
+            super::xpando_form::Outcome::Answered(answers) => {
+                Ok(if answers.is_empty() { None } else { Some(answers) })
+            }
+            super::xpando_form::Outcome::Unavailable => self.show_native(layout, fields),
+        };
+
+        let post_form_delay = self.option_provider.get_post_form_delay();
+        if post_form_delay > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(
+                post_form_delay.try_into().unwrap(),
+            ));
+        }
+
+        result
+    }
+}
+
+impl ModuloFormUI<'_> {
+    fn show_native(
+        &self,
+        layout: &str,
+        fields: &HashMap<String, FormField>,
     ) -> anyhow::Result<Option<HashMap<String, String>>> {
         let modulo_form_config = ModuloFormConfig {
             title: "xpando",
@@ -78,13 +104,6 @@ impl FormUI for ModuloFormUI<'_> {
             }
             Err(error) => Err(error.into()),
         };
-
-        let post_form_delay = self.option_provider.get_post_form_delay();
-        if post_form_delay > 0 {
-            std::thread::sleep(std::time::Duration::from_millis(
-                post_form_delay.try_into().unwrap(),
-            ));
-        }
 
         result
     }

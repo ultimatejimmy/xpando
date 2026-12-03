@@ -18,12 +18,10 @@
  */
 
 //use log::error;
-use std::{collections::HashMap, sync::LazyLock};
+use std::collections::HashMap;
 use thiserror::Error;
 
 use crate::{Extension, ExtensionOutput, ExtensionResult, Params, Value};
-
-static EMPTY_PARAMS: LazyLock<Params> = LazyLock::new(Params::new);
 
 pub trait FormProvider {
     fn show(&self, layout: &str, fields: &Params, options: &Params) -> FormProviderResult;
@@ -67,7 +65,15 @@ impl Extension for FormExtension<'_> {
             Params::new()
         };
 
-        match self.provider.show(layout, &fields, &EMPTY_PARAMS) {
+        // xpando: the phrase text and the form's name, for the form window's live preview.
+        let mut options = Params::new();
+        for key in ["xpando_preview", "xpando_name"] {
+            if let Some(value) = params.get(key) {
+                options.insert(key.to_string(), value.clone());
+            }
+        }
+
+        match self.provider.show(layout, &fields, &options) {
             FormProviderResult::Success(values) => {
                 ExtensionResult::Success(ExtensionOutput::Multiple(values))
             }

@@ -25,7 +25,7 @@ use espanso_render::{
 };
 use log::error;
 
-use crate::gui::{FormField, FormUI};
+use crate::gui::{FormField, FormPreview, FormUI};
 
 pub struct FormProviderAdapter<'a> {
     form_ui: &'a dyn FormUI,
@@ -38,9 +38,16 @@ impl<'a> FormProviderAdapter<'a> {
 }
 
 impl FormProvider for FormProviderAdapter<'_> {
-    fn show(&self, layout: &str, fields: &Params, _: &Params) -> FormProviderResult {
+    fn show(&self, layout: &str, fields: &Params, options: &Params) -> FormProviderResult {
         let fields = convert_fields(fields);
-        match self.form_ui.show(layout, &fields) {
+        let preview = match (options.get("xpando_preview"), options.get("xpando_name")) {
+            (Some(Value::String(body)), Some(Value::String(name))) => Some(FormPreview {
+                body: body.clone(),
+                name: name.clone(),
+            }),
+            _ => None,
+        };
+        match self.form_ui.show(layout, &fields, preview.as_ref()) {
             Ok(Some(results)) => FormProviderResult::Success(results),
             Ok(None) => FormProviderResult::Aborted,
             Err(err) => FormProviderResult::Error(err),

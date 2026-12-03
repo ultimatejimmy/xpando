@@ -36,11 +36,21 @@ pub struct SearchItem {
     pub is_builtin: bool,
 }
 
+/// What a form window needs to show the finished text while it is filled in.
+#[derive(Debug, Clone)]
+pub struct FormPreview {
+    /// The text of the phrase, with its `{{form.question}}` places.
+    pub body: String,
+    /// The name of the form variable, the `form` in `{{form.question}}`.
+    pub name: String,
+}
+
 pub trait FormUI {
     fn show(
         &self,
         layout: &str,
         fields: &HashMap<String, FormField>,
+        preview: Option<&FormPreview>,
     ) -> Result<Option<HashMap<String, String>>>;
 }
 

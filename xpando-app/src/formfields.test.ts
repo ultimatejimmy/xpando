@@ -100,3 +100,24 @@ test("layout helpers", () => {
   assert.equal(appendToLayout("Name: [[a]]\n\n", "b"), "Name: [[a]]\n[[b]]");
   assert.equal(uniqueFieldName("q", [newField("q"), newField("q2")]), "q3");
 });
+
+import { buildLayout, parseLayout } from "./formfields.ts";
+
+test("builder-written layouts round-trip", () => {
+  const fields = [{ name: "who" }, { name: "when" }];
+  const labels = { who: "Who is it for?", when: "" };
+  const layout = buildLayout("Reply details", fields, labels);
+  assert.equal(layout, "Reply details\n\nWho is it for?\n[[who]]\n\n[[when]]");
+  assert.deepEqual(parseLayout(layout), { intro: "Reply details", labels });
+  assert.equal(buildLayout("", [], {}), "");
+  assert.deepEqual(parseLayout(""), { intro: "", labels: {} });
+});
+
+test("other layouts are left to the user", () => {
+  assert.equal(parseLayout("Name: [[who]]"), null);
+  assert.equal(parseLayout("[[a]] [[b]]"), null);
+  assert.equal(parseLayout("[[a]]\nthanks"), null);
+  assert.equal(parseLayout("one\ntwo\n[[a]]"), null);
+  assert.equal(parseLayout("[[a]]\n\n[[a]]"), null);
+  assert.equal(parseLayout("[[a]]\n\nlater text"), null);
+});

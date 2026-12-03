@@ -5,9 +5,11 @@ import { t } from "./translations/useTranslation";
 import {
   FIELD_NAME,
   appendToLayout,
+  buildLayout,
   layoutNames,
   newField,
   parseFields,
+  parseLayout,
   renameInLayout,
   serializeFields,
   uniqueFieldName,
@@ -52,9 +54,10 @@ function NameBox({ id, value, error, onCommit }: { id: string; value: string; er
 }
 
 /**
- * Builds a form macro's questions without writing YAML. Edits are kept here and written out as
- * the `fields` value; when the saved text is not in the simple shape (comments and the like)
- * `fallback` (the YAML box) is shown instead so nothing is lost.
+ * Builds a form macro's questions without writing YAML or a layout. The form text is written
+ * from each question's prompt. A layout the user wrote by hand (text beside a box and the
+ * like) is kept as it is and edited as text; so is `fields` YAML the builder can't show
+ * without changing it (`fallback`).
  */
 export function FormBuilder({
   macroName,
@@ -79,17 +82,25 @@ export function FormBuilder({
 }) {
   const uid = useId();
   const parsed = useMemo(() => parseFields(fieldsRaw), [fieldsRaw]);
+  const built = useMemo(() => parseLayout(layout), [layout]);
   const [yamlMode, setYamlMode] = useState(false);
   const [fields, setFields] = useState<FormField[]>(parsed ?? []);
-  const written = useRef(fieldsRaw);
+  const [labels, setLabels] = useState<Record<string, string>>(built?.labels ?? {});
+  const [intro, setIntro] = useState(built?.intro ?? "");
+  const [custom, setCustom] = useState(built === null);
+  const written = useRef({ fields: fieldsRaw, layout });
 
   // Changed from outside (Undo, loading): take it over. Our own writes are not echoed back.
   useEffect(() => {
-    if (fieldsRaw !== written.current) {
-      written.current = fieldsRaw;
-      if (parsed) setFields(parsed);
+    if (fieldsRaw === written.current.fields && layout === written.current.layout) return;
+    written.current = { fields: fieldsRaw, layout };
+    if (parsed) setFields(parsed);
+    setCustom(built === null);
+    if (built) {
+      setLabels(built.labels);
+      setIntro(built.intro);
     }
-  }, [fieldsRaw, parsed]);
+  }, [fieldsRaw, layout, parsed, built]);
 
   if (parsed === null || yamlMode) {
     return (
@@ -111,10 +122,15 @@ export function FormBuilder({
     );
   }
 
-  function commit(next: FormField[], nextLayout = layout) {
+  function commit(next: FormField[], opts: { labels?: Record<string, string>; intro?: string; layout?: string } = {}) {
+    const nextLabels = opts.labels ?? labels;
+    const nextIntro = opts.intro ?? intro;
     setFields(next);
+    setLabels(nextLabels);
+    setIntro(nextIntro);
+    const nextLayout = custom ? (opts.layout ?? layout) : buildLayout(nextIntro, next, nextLabels);
     const text = serializeFields(next);
-    written.current = text;
+    written.current = { fields: text, layout: nextLayout };
     onChange(nextLayout, text);
   }
   const patch = (i: number, p: Partial<FormField>) => commit(fields.map((f, j) => (j === i ? { ...f, ...p } : f)));
@@ -124,16 +140,24 @@ export function FormBuilder({
     if (name === from) return;
     // An unusable name is kept as typed in the list (and flagged) but not written to the file.
     const usable = FIELD_NAME.test(name) && !fields.some((f, j) => j !== i && f.name === name);
+    const nextLabels = { ...labels };
+    if (usable && from in nextLabels) {
+      nextLabels[name] = nextLabels[from];
+      delete nextLabels[from];
+    }
     commit(
       fields.map((f, j) => (j === i ? { ...f, name } : f)),
-      usable && from !== "" ? renameInLayout(layout, from, name) : layout,
+      { labels: nextLabels, layout: usable && from !== "" ? renameInLayout(layout, from, name) : layout },
     );
   }
 
   function add() {
     const name = uniqueFieldName("question", fields);
-    commit([...fields, newField(name)], appendToLayout(layout, name));
-    requestAnimationFrame(() => document.getElementById(`${uid}-${fields.length}-name`)?.focus());
+    commit([...fields, newField(name)], {
+      labels: { ...labels, [name]: "" },
+      layout: appendToLayout(layout, name),
+    });
+    requestAnimationFrame(() => document.getElementById(`${uid}-${fields.length}-label`)?.focus());
   }
 
   function move(i: number, d: number) {
@@ -152,6 +176,21 @@ export function FormBuilder({
     });
   }
 
+  function useBuilderLayout() {
+    // Keep what the old layout said above each box where it was a line of its own.
+    const next = { ...labels };
+    const lines = layout.split("\n").map((l) => l.trim());
+    for (const f of fields) {
+      const at = lines.findIndex((l) => l === `[[${f.name}]]`);
+      if (!(f.name in next)) next[f.name] = at > 0 && lines[at - 1] !== "" && !lines[at - 1].includes("[[") ? lines[at - 1] : "";
+    }
+    setCustom(false);
+    const nextLayout = buildLayout(intro, fields, next);
+    setLabels(next);
+    written.current = { fields: serializeFields(fields), layout: nextLayout };
+    onChange(nextLayout, serializeFields(fields));
+  }
+
   const inLayout = layoutNames(layout);
   const names = fields.map((f) => f.name);
   const missing = inLayout.filter((n) => !names.includes(n));
@@ -161,10 +200,41 @@ export function FormBuilder({
   return (
     <div className="var-field" role="group" aria-label={t("The questions")}>
       <span className="var-label">{t("The questions")}</span>
+      {custom ? (
+        <div className="var-field">
+          <label htmlFor={`${uid}-layout`}>{t("What the form looks like")}</label>
+          <textarea
+            id={`${uid}-layout`}
+            className="field"
+            rows={4}
+            value={layout}
+            spellCheck={false}
+            onChange={(e) => commit(fields, { layout: e.target.value })}
+          />
+          <p className="var-hint">
+            <Info size={16} aria-hidden="true" />
+            {t("This form text was written by hand, so it is kept as it is. Put [[name]] where an answer goes.")}{" "}
+            <button type="button" className="btn" onClick={useBuilderLayout}>
+              {t("Let the builder write it")}
+            </button>
+          </p>
+        </div>
+      ) : (
+        <div className="var-field">
+          <label htmlFor={`${uid}-intro`}>{t("Text above the questions (optional)")}</label>
+          <input
+            id={`${uid}-intro`}
+            className="field"
+            value={intro}
+            autoComplete="off"
+            onChange={(e) => commit(fields, { intro: e.target.value })}
+          />
+        </div>
+      )}
       {fields.length === 0 && (
         <p className="var-hint">
           <Info size={16} aria-hidden="true" />
-          {t("No questions yet. Add one, or put [[name]] in the form text above and add the missing questions.")}
+          {t("No questions yet. Add one to get started.")}
         </p>
       )}
       <ol className="var-cards">
@@ -173,9 +243,22 @@ export function FormBuilder({
           const bad = f.name === "" || !FIELD_NAME.test(f.name) || fields.some((o, j) => j !== i && o.name === f.name);
           return (
             <li className="var-card" key={i} aria-label={t("Question {name}", { name: f.name || i + 1 })}>
+              {!custom && (
+                <div className="var-field">
+                  <label htmlFor={`${id}-label`}>{t("Question text")}</label>
+                  <input
+                    id={`${id}-label`}
+                    className="field"
+                    value={labels[f.name] ?? ""}
+                    placeholder={t("What is the name?")}
+                    autoComplete="off"
+                    onChange={(e) => commit(fields, { labels: { ...labels, [f.name]: e.target.value } })}
+                  />
+                </div>
+              )}
               <div className="var-head">
                 <div className="var-field var-name">
-                  <label htmlFor={`${id}-name`}>{t("Name (the [[name]] in the form text)")}</label>
+                  <label htmlFor={`${id}-name`}>{t("Short name for the answer")}</label>
                   <NameBox id={`${id}-name`} value={f.name} error={bad} onCommit={(v) => rename(i, v)} />
                 </div>
                 <div className="var-field var-type">
@@ -294,7 +377,7 @@ export function FormBuilder({
           );
         })}
       </ol>
-      {missing.length > 0 && (
+      {custom && missing.length > 0 && (
         <p className="var-notice">
           <AlertTriangle size={16} aria-hidden="true" />
           <span className="grow">
@@ -306,7 +389,7 @@ export function FormBuilder({
           </button>
         </p>
       )}
-      {unplaced.length > 0 && (
+      {custom && unplaced.length > 0 && (
         <p className="var-hint">
           <Info size={16} aria-hidden="true" />
           {t("Not shown yet, because the form text has no {names}.", { names: unplaced.map((n) => `[[${n}]]`).join(", ") })}
@@ -320,7 +403,6 @@ export function FormBuilder({
         <button type="button" className="btn" onClick={() => setYamlMode(true)}>
           {t("Edit as YAML")}
         </button>
-        <span className="var-hint">{t("A new question is also put at the end of the form text.")}</span>
       </div>
     </div>
   );

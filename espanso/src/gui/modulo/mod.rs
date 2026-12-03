@@ -21,3 +21,4 @@ pub mod form;
 pub mod manager;
 pub mod search;
 pub mod textview;
+pub mod xpando_form;

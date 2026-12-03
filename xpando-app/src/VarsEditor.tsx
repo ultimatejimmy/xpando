@@ -199,7 +199,7 @@ export function validateItems(items: VarSpec[]): (string | null)[] {
       case "script":
         return noList("args") ? t("Enter the program to run.") : null;
       case "form":
-        return blank("layout") ? t("Enter the form layout.") : null;
+        return blank("layout") ? t("Add at least one question.") : null;
       default:
         return null;
     }
@@ -1849,17 +1849,6 @@ function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
       const fields = getParam(item, "fields");
       return (
         <>
-          <TextField
-            id={`${uid}-layout`}
-            label={t("What the form looks like")}
-            yamlKey="layout"
-            multiline
-            rows={4}
-            mono={false}
-            value={textOf(item, "layout")}
-            onChange={(v) => set((it) => withParam(it, "layout", text(v)))}
-            hint={t("Write the text of the form and put [[name]] where an answer goes.")}
-          />
           <FormBuilder
             macroName={item.name}
             body={phrase.body}

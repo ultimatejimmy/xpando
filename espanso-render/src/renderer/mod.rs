@@ -137,6 +137,23 @@ impl Renderer for DefaultRenderer<'_> {
                         Cow::Borrowed(&variable.params)
                     };
 
+                    // xpando: a form can show the finished text while it is filled in, so it is given
+                    // the phrase text and its own name (see `xpando_preview` in the form extension).
+                    let variable_params = if variable.var_type == "form" {
+                        let mut with_preview = variable_params.into_owned();
+                        with_preview.insert(
+                            "xpando_preview".to_string(),
+                            Value::String(template.body.clone()),
+                        );
+                        with_preview.insert(
+                            "xpando_name".to_string(),
+                            Value::String(variable.name.clone()),
+                        );
+                        Cow::Owned(with_preview)
+                    } else {
+                        variable_params
+                    };
+
                     match extension.calculate(context, &scope, &variable_params) {
                         ExtensionResult::Success(output) => {
                             scope.insert(&variable.name, output);

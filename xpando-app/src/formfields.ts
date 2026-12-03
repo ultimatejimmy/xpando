@@ -238,3 +238,56 @@ export function uniqueFieldName(base: string, fields: FormField[]): string {
   if (!taken.has(base)) return base;
   for (let i = 2; ; i++) if (!taken.has(`${base}${i}`)) return `${base}${i}`;
 }
+
+// ---------------------------------------------------------------------------------------
+// A layout the builder writes itself
+// ---------------------------------------------------------------------------------------
+
+/** The text a builder-written layout holds: an optional intro, and a prompt per question. */
+export interface BuiltLayout {
+  intro: string;
+  /** The text above each question's box, by question name. */
+  labels: Record<string, string>;
+}
+
+/**
+ * The layout for these questions: the intro, then for each question its prompt on one line
+ * and `[[name]]` on the next, with a blank line between the parts.
+ */
+export function buildLayout(intro: string, fields: { name: string }[], labels: Record<string, string>): string {
+  const chunks: string[] = [];
+  if (intro.trim() !== "") chunks.push(intro.trim());
+  for (const f of fields) {
+    if (!FIELD_NAME.test(f.name)) continue;
+    const label = (labels[f.name] ?? "").replace(/\s*\n\s*/g, " ").trim();
+    chunks.push(label === "" ? `[[${f.name}]]` : `${label}\n[[${f.name}]]`);
+  }
+  return chunks.join("\n\n");
+}
+
+/**
+ * Reads a layout that `buildLayout` could have written; null for any other (text beside a
+ * box, several boxes on a line, text after a box), which then stays as the user wrote it.
+ */
+export function parseLayout(layout: string): BuiltLayout | null {
+  const text = layout.replace(/\r\n?/g, "\n").trim();
+  if (text === "") return { intro: "", labels: {} };
+  const chunks = text.split(/\n[ \t]*\n/).map((c) => c.trim());
+  let intro = "";
+  const labels: Record<string, string> = {};
+  for (let i = 0; i < chunks.length; i++) {
+    const lines = chunks[i].split("\n");
+    const last = lines[lines.length - 1].trim();
+    const m = /^\[\[(\w+)\]\]$/.exec(last);
+    if (!m) {
+      // Text with no box: only as the very first chunk, and it is the intro.
+      if (i !== 0 || chunks[i].includes("[[")) return null;
+      intro = chunks[i];
+      continue;
+    }
+    const before = lines.slice(0, -1);
+    if (before.length > 1 || before.some((l) => l.includes("[[")) || m[1] in labels) return null;
+    labels[m[1]] = before[0]?.trim() ?? "";
+  }
+  return { intro, labels };
+}
