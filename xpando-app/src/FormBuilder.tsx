@@ -1,0 +1,298 @@
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { AlertTriangle, ArrowDown, ArrowUp, Info, Plus, Trash2, X } from "lucide-react";
+import { t } from "./translations/useTranslation";
+import {
+  FIELD_NAME,
+  appendToLayout,
+  layoutNames,
+  newField,
+  parseFields,
+  renameInLayout,
+  serializeFields,
+  uniqueFieldName,
+} from "./formfields";
+import type { FieldKind, FormField } from "./formfields";
+
+function kindLabels(): Record<FieldKind, string> {
+  return {
+    text: t("Text box"),
+    choice: t("Pick one from a list"),
+    list: t("Pick several from a list"),
+  };
+}
+
+/** The name box: applied on leaving it or Enter, so the layout is never half-renamed. */
+function NameBox({ id, value, error, onCommit }: { id: string; value: string; error: boolean; onCommit: (v: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <input
+      id={id}
+      className="field mono"
+      value={draft}
+      spellCheck={false}
+      autoComplete="off"
+      aria-invalid={error}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => onCommit(draft.trim())}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          onCommit(draft.trim());
+        }
+      }}
+    />
+  );
+}
+
+/**
+ * Builds a form macro's questions without writing YAML. Edits are kept here and written out as
+ * the `fields` value; when the saved text is not in the simple shape (comments and the like)
+ * `fallback` (the YAML box) is shown instead so nothing is lost.
+ */
+export function FormBuilder({
+  layout,
+  fieldsRaw,
+  onChange,
+  fallback,
+}: {
+  layout: string;
+  fieldsRaw: string;
+  /** New layout text and the new `fields` YAML (empty when there are no questions). */
+  onChange: (layout: string, fields: string) => void;
+  fallback: ReactNode;
+}) {
+  const uid = useId();
+  const parsed = useMemo(() => parseFields(fieldsRaw), [fieldsRaw]);
+  const [yamlMode, setYamlMode] = useState(false);
+  const [fields, setFields] = useState<FormField[]>(parsed ?? []);
+  const written = useRef(fieldsRaw);
+
+  // Changed from outside (Undo, loading): take it over. Our own writes are not echoed back.
+  useEffect(() => {
+    if (fieldsRaw !== written.current) {
+      written.current = fieldsRaw;
+      if (parsed) setFields(parsed);
+    }
+  }, [fieldsRaw, parsed]);
+
+  if (parsed === null || yamlMode) {
+    return (
+      <>
+        {parsed === null ? (
+          <p className="var-hint">
+            <Info size={16} aria-hidden="true" />
+            {t("These questions use YAML the builder can't show without changing it, so they are edited as text.")}
+          </p>
+        ) : (
+          <div>
+            <button type="button" className="btn" onClick={() => setYamlMode(false)}>
+              {t("Back to the question builder")}
+            </button>
+          </div>
+        )}
+        {fallback}
+      </>
+    );
+  }
+
+  function commit(next: FormField[], nextLayout = layout) {
+    setFields(next);
+    const text = serializeFields(next);
+    written.current = text;
+    onChange(nextLayout, text);
+  }
+  const patch = (i: number, p: Partial<FormField>) => commit(fields.map((f, j) => (j === i ? { ...f, ...p } : f)));
+
+  function rename(i: number, name: string) {
+    const from = fields[i].name;
+    if (name === from) return;
+    // An unusable name is kept as typed in the list (and flagged) but not written to the file.
+    const usable = FIELD_NAME.test(name) && !fields.some((f, j) => j !== i && f.name === name);
+    commit(
+      fields.map((f, j) => (j === i ? { ...f, name } : f)),
+      usable && from !== "" ? renameInLayout(layout, from, name) : layout,
+    );
+  }
+
+  function add() {
+    const name = uniqueFieldName("question", fields);
+    commit([...fields, newField(name)], appendToLayout(layout, name));
+    requestAnimationFrame(() => document.getElementById(`${uid}-${fields.length}-name`)?.focus());
+  }
+
+  function move(i: number, d: number) {
+    const j = i + d;
+    if (j < 0 || j >= fields.length) return;
+    const next = [...fields];
+    [next[i], next[j]] = [next[j], next[i]];
+    commit(next);
+  }
+
+  function setKind(i: number, kind: FieldKind) {
+    const f = fields[i];
+    patch(i, {
+      kind,
+      values: kind !== "text" && f.values.length === 0 ? ["Option 1", "Option 2"] : f.values,
+    });
+  }
+
+  const inLayout = layoutNames(layout);
+  const names = fields.map((f) => f.name);
+  const missing = inLayout.filter((n) => !names.includes(n));
+  const unplaced = names.filter((n) => n !== "" && !inLayout.includes(n));
+  const kinds = kindLabels();
+
+  return (
+    <div className="var-field" role="group" aria-label={t("The questions")}>
+      <span className="var-label">{t("The questions")}</span>
+      {fields.length === 0 && (
+        <p className="var-hint">
+          <Info size={16} aria-hidden="true" />
+          {t("No questions yet. Add one, or put [[name]] in the form text above and add the missing questions.")}
+        </p>
+      )}
+      <ol className="var-cards">
+        {fields.map((f, i) => {
+          const id = `${uid}-${i}`;
+          const bad = f.name === "" || !FIELD_NAME.test(f.name) || fields.some((o, j) => j !== i && o.name === f.name);
+          return (
+            <li className="var-card" key={i} aria-label={t("Question {name}", { name: f.name || i + 1 })}>
+              <div className="var-head">
+                <div className="var-field var-name">
+                  <label htmlFor={`${id}-name`}>{t("Name (the [[name]] in the form text)")}</label>
+                  <NameBox id={`${id}-name`} value={f.name} error={bad} onCommit={(v) => rename(i, v)} />
+                </div>
+                <div className="var-field var-type">
+                  <label htmlFor={`${id}-kind`}>{t("Answered with")}</label>
+                  <select id={`${id}-kind`} className="field" value={f.kind} onChange={(e) => setKind(i, e.target.value as FieldKind)}>
+                    {(Object.keys(kinds) as FieldKind[]).map((k) => (
+                      <option key={k} value={k}>
+                        {kinds[k]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="var-buttons">
+                  <button type="button" className="btn btn-icon" aria-label={t("Move question up")} title={t("Move up")} disabled={i === 0} onClick={() => move(i, -1)}>
+                    <ArrowUp size={16} aria-hidden="true" />
+                  </button>
+                  <button type="button" className="btn btn-icon" aria-label={t("Move question down")} title={t("Move down")} disabled={i === fields.length - 1} onClick={() => move(i, 1)}>
+                    <ArrowDown size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-icon"
+                    aria-label={t("Remove question {name}", { name: f.name || i + 1 })}
+                    title={t("Remove question")}
+                    onClick={() => commit(fields.filter((_, j) => j !== i))}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+              {bad && (
+                <p className="var-error" role="alert">
+                  <AlertTriangle size={16} aria-hidden="true" />
+                  {t("Give it a name of letters, digits and _ that no other question uses. Until then it is not saved.")}
+                </p>
+              )}
+              {f.kind === "text" ? (
+                <>
+                  <div className="var-field">
+                    <label htmlFor={`${id}-default`}>{t("Starts with")}</label>
+                    <input id={`${id}-default`} className="field" value={f.default} autoComplete="off" onChange={(e) => patch(i, { default: e.target.value })} />
+                  </div>
+                  <div className="var-check">
+                    <input id={`${id}-multi`} type="checkbox" checked={f.multiline} onChange={(e) => patch(i, { multiline: e.target.checked })} />
+                    <label htmlFor={`${id}-multi`}>{t("Allow several lines")}</label>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="var-field" role="group" aria-label={t("Options")}>
+                    <span className="var-label">{t("Options")}</span>
+                    {f.values.map((v, k) => (
+                      <div className="trigger-row" key={k}>
+                        <input
+                          className="field"
+                          aria-label={t("Option {number}", { number: k + 1 })}
+                          value={v}
+                          autoComplete="off"
+                          spellCheck={false}
+                          onChange={(e) => patch(i, { values: f.values.map((x, j) => (j === k ? e.target.value : x)) })}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-icon"
+                          aria-label={t("Remove option {number}", { number: k + 1 })}
+                          title={t("Remove")}
+                          onClick={() => patch(i, { values: f.values.filter((_, j) => j !== k) })}
+                        >
+                          <X size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                    <div>
+                      <button type="button" className="btn" onClick={() => patch(i, { values: [...f.values, ""] })}>
+                        <Plus size={16} aria-hidden="true" />
+                        {t("Add option")}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="var-field">
+                    <label htmlFor={`${id}-default`}>{t("Selected at first")}</label>
+                    <select id={`${id}-default`} className="field" value={f.default} onChange={(e) => patch(i, { default: e.target.value })}>
+                      <option value="">{t("Nothing in particular")}</option>
+                      {f.values.filter((v) => v !== "").map((v, k) => (
+                        <option key={k} value={v}>
+                          {v}
+                        </option>
+                      ))}
+                      {f.default !== "" && !f.values.includes(f.default) && <option value={f.default}>{f.default}</option>}
+                    </select>
+                  </div>
+                  {f.kind === "list" && (
+                    <div className="var-field">
+                      <label htmlFor={`${id}-sep`}>{t("Put this between the picked options")}</label>
+                      <input id={`${id}-sep`} className="field mono" value={f.separator} placeholder=", " autoComplete="off" spellCheck={false} onChange={(e) => patch(i, { separator: e.target.value })} />
+                    </div>
+                  )}
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {missing.length > 0 && (
+        <p className="var-notice">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span className="grow">
+            {t("The form text has {names} but no question for it.", { names: missing.map((n) => `[[${n}]]`).join(", ") })}
+          </span>
+          <button type="button" className="btn" onClick={() => commit([...fields, ...missing.map((n) => newField(n))])}>
+            <Plus size={16} aria-hidden="true" />
+            {t("Add the missing questions")}
+          </button>
+        </p>
+      )}
+      {unplaced.length > 0 && (
+        <p className="var-hint">
+          <Info size={16} aria-hidden="true" />
+          {t("Not shown yet, because the form text has no {names}.", { names: unplaced.map((n) => `[[${n}]]`).join(", ") })}
+        </p>
+      )}
+      <div className="var-add">
+        <button type="button" className="btn" onClick={add}>
+          <Plus size={16} aria-hidden="true" />
+          {t("Add a question")}
+        </button>
+        <button type="button" className="btn" onClick={() => setYamlMode(true)}>
+          {t("Edit as YAML")}
+        </button>
+        <span className="var-hint">{t("A new question is also put at the end of the form text.")}</span>
+      </div>
+    </div>
+  );
+}

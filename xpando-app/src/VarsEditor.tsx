@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { useAdvanced } from "./AdvancedPanels";
+import { FormBuilder } from "./FormBuilder";
 import type { RichHandle } from "./richtextUtil";
 import { placeholders, removePlaceholders, renameInText, sortByDependency, usedBy } from "./varorder";
 import "./vars.css";
@@ -1837,19 +1838,30 @@ function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
             onChange={(v) => set((it) => withParam(it, "layout", text(v)))}
             hint={t("Write the text of the form and put [[name]] where an answer goes.")}
           />
-          <TextField
-            id={`${uid}-fields`}
-            label={t("The questions (written as YAML)")}
-            yamlKey="fields"
-            multiline
-            rows={6}
-            value={fields ? (fields.t === "list" ? fields.v.join("\n") : fields.v) : ""}
-            onChange={(v) => set((it) => withParam(it, "fields", v.trim() === "" ? null : { t: "raw", v }))}
-            hint={
-              <>
-                {t("One entry per [[name]] in the layout. For example a line")} <code>name:</code>{" "}
-                {t("and below it, indented,")} <code>type: text</code>.
-              </>
+          <FormBuilder
+            layout={textOf(item, "layout")}
+            fieldsRaw={fields ? (fields.t === "list" ? fields.v.join("\n") : fields.v) : ""}
+            onChange={(layout, yaml) =>
+              set((it) =>
+                withParam(withParam(it, "layout", text(layout)), "fields", yaml.trim() === "" ? null : { t: "raw", v: yaml }),
+              )
+            }
+            fallback={
+              <TextField
+                id={`${uid}-fields`}
+                label={t("The questions (written as YAML)")}
+                yamlKey="fields"
+                multiline
+                rows={6}
+                value={fields ? (fields.t === "list" ? fields.v.join("\n") : fields.v) : ""}
+                onChange={(v) => set((it) => withParam(it, "fields", v.trim() === "" ? null : { t: "raw", v }))}
+                hint={
+                  <>
+                    {t("One entry per [[name]] in the layout. For example a line")} <code>name:</code>{" "}
+                    {t("and below it, indented,")} <code>type: text</code>.
+                  </>
+                }
+              />
             }
           />
         </>
