@@ -21,7 +21,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
 
 fn default_title() -> String {
-    "espanso".to_owned()
+    "xpando".to_owned()
 }
 
 fn default_icon() -> Option<String> {

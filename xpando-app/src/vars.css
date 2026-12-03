@@ -457,3 +457,22 @@
 .var-type:focus-within .var-hint {
   display: block;
 }
+
+/* Form builder: how a question's answer is used in the phrase text. */
+.form-use {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.1));
+}
+.form-use-label {
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+.form-use-ok {
+  font-size: 0.9em;
+  color: var(--ok, #1a7f37);
+}

@@ -14,6 +14,11 @@ import {
 } from "./formfields";
 import type { FieldKind, FormField } from "./formfields";
 
+/** Whether the text already has `{{macro.question}}` (spaces inside the braces are allowed). */
+export function answerUsed(body: string, macro: string, question: string): boolean {
+  return new RegExp(`\\{\\{\\s*${macro}\\.${question}\\s*\\}\\}`).test(body);
+}
+
 function kindLabels(): Record<FieldKind, string> {
   return {
     text: t("Text box"),
@@ -52,11 +57,20 @@ function NameBox({ id, value, error, onCommit }: { id: string; value: string; er
  * `fallback` (the YAML box) is shown instead so nothing is lost.
  */
 export function FormBuilder({
+  macroName,
+  body,
+  insert,
   layout,
   fieldsRaw,
   onChange,
   fallback,
 }: {
+  /** The macro's name; an answer is used in the text as `{{macroName.question}}`. */
+  macroName: string;
+  /** The phrase text, to tell which answers it already uses. */
+  body: string;
+  /** Puts text at the cursor in the phrase; null when the text can't be edited from here. */
+  insert: ((snippet: string) => void) | null;
   layout: string;
   fieldsRaw: string;
   /** New layout text and the new `fields` YAML (empty when there are no questions). */
@@ -197,6 +211,21 @@ export function FormBuilder({
                   <AlertTriangle size={16} aria-hidden="true" />
                   {t("Give it a name of letters, digits and _ that no other question uses. Until then it is not saved.")}
                 </p>
+              )}
+              {FIELD_NAME.test(f.name) && (
+                <div className="form-use">
+                  <span className="form-use-label">{t("Answer goes in the text as")}</span>
+                  <code className="placeholder">{`{{${macroName}.${f.name}}}`}</code>
+                  {answerUsed(body, macroName, f.name) ? (
+                    <span className="form-use-ok">{t("Used in the text")}</span>
+                  ) : (
+                    insert && (
+                      <button type="button" className="btn" onClick={() => insert(`{{${macroName}.${f.name}}}`)}>
+                        {t("Put it in the text")}
+                      </button>
+                    )
+                  )}
+                </div>
               )}
               {f.kind === "text" ? (
                 <>

@@ -24,7 +24,8 @@ import {
   X,
 } from "lucide-react";
 import { useAdvanced } from "./AdvancedPanels";
-import { FormBuilder } from "./FormBuilder";
+import { FormBuilder, answerUsed } from "./FormBuilder";
+import { parseFields } from "./formfields";
 import type { RichHandle } from "./richtextUtil";
 import { placeholders, removePlaceholders, renameInText, sortByDependency, usedBy } from "./varorder";
 import "./vars.css";
@@ -67,6 +68,12 @@ function typeLabels(): Record<string, string> {
     set_clipboard: t("Set the clipboard"),
   };
 }
+
+/** What the form builder needs from the phrase: its text, and a way to put text in it. */
+const PhraseTextContext = createContext<{ body: string; insert: ((snippet: string) => void) | null }>({
+  body: "",
+  insert: null,
+});
 
 /** Whether to show the file's own names (YAML keys, type names) next to the plain labels. */
 const AdvancedContext = createContext(false);
@@ -208,6 +215,18 @@ export function analyzeItems(items: VarSpec[], body: string): string[] {
       seen.add(n);
       out.push(
         t("The text uses {name}, but this phrase has no macro with that name. That only works if a global macro provides it.", { name: `{{${n}}}` }),
+      );
+    }
+  }
+  for (const s of items) {
+    if (s.type !== "form") continue;
+    const raw = getParam(s, "fields");
+    const names = raw ? (parseFields(raw.t === "list" ? raw.v.join("\n") : raw.v) ?? []).map((f) => f.name) : [];
+    if (names.length > 0 && !names.some((n) => answerUsed(body, s.name, n))) {
+      out.push(
+        t("The form {name} asks questions, but the text never uses an answer. Use “Put it in the text” on a question.", {
+          name: `{{${s.name}}}`,
+        }),
       );
     }
   }
@@ -802,6 +821,7 @@ export function useVars(opts: UseVarsOptions): VarsApi {
     ) : null;
 
   const section = (
+    <PhraseTextContext.Provider value={{ body, insert: bodyEditable ? insertAtCursor : null }}>
     <VarsSection
       state={state}
       loadError={loadError}
@@ -826,6 +846,7 @@ export function useVars(opts: UseVarsOptions): VarsApi {
       canInsert={menu !== null}
       sectionId={sectionId}
     />
+    </PhraseTextContext.Provider>
   );
 
   return { menu, section, dirty, editable, problems, warnings, specs: editable ? specs : null, commitPendingName };
@@ -1721,6 +1742,7 @@ function ShellOptions({ item, set, uid, ignoreError }: { item: Item; set: SetIte
 
 function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string }) {
   const opt = (key: string, v: string) => set((it) => withParam(it, key, v === "" ? null : text(v)));
+  const phrase = useContext(PhraseTextContext);
   switch (item.type) {
     case "date":
       return <DateFields item={item} set={set} uid={uid} />;
@@ -1839,6 +1861,9 @@ function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
             hint={t("Write the text of the form and put [[name]] where an answer goes.")}
           />
           <FormBuilder
+            macroName={item.name}
+            body={phrase.body}
+            insert={phrase.insert}
             layout={textOf(item, "layout")}
             fieldsRaw={fields ? (fields.t === "list" ? fields.v.join("\n") : fields.v) : ""}
             onChange={(layout, yaml) =>
