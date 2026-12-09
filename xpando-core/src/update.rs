@@ -1007,6 +1007,9 @@ mod tests {
             a("xpando_1_x64-setup.exe"),
             a("xpando_1_arm64-setup.exe"),
             a("xpando_1_x64_en-US.msi"),
+            // The delta-update files of the AppImages come first, so a wrong match would find them.
+            a("xpando_1_aarch64.AppImage.zsync"),
+            a("xpando_1_amd64.AppImage.zsync"),
             a("xpando_1_aarch64.AppImage"),
             a("xpando_1_amd64.AppImage"),
             a("latest.json"),

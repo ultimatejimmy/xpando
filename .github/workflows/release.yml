@@ -102,7 +102,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libssl-dev libxdo-dev \
-            libayatana-appindicator3-dev librsvg2-dev
+            libayatana-appindicator3-dev librsvg2-dev zsync
       - name: Write version into manifests and verify
         run: |
           node scripts/version.mjs "$VERSION"
@@ -123,6 +123,22 @@ jobs:
       - name: Install frontend dependencies (lockfile only, no install scripts)
         working-directory: xpando-app
         run: npm ci --ignore-scripts
+      # Update information for AppImage update tools (AppImageUpdate, AppImageLauncher, AM, ...).
+      # linuxdeploy's AppImage plugin reads LDAI_UPDATE_INFORMATION and embeds it while the
+      # AppImage is built, so it is already in the file Tauri signs for the in-app updater. A
+      # stable AppImage follows the newest normal release; a beta follows the newest release of any
+      # kind, so it moves on to the stable release that comes after it (and never "updates" to an
+      # older stable one). The release owner and name come from the repository the workflow runs in.
+      - name: Choose the AppImage update information
+        if: runner.os == 'Linux'
+        env:
+          PRERELEASE: ${{ needs.validate.outputs.prerelease }}
+        run: |
+          channel=latest
+          if [ "$PRERELEASE" = "true" ]; then channel=latest-all; fi
+          info="gh-releases-zsync|${GITHUB_REPOSITORY%%/*}|${GITHUB_REPOSITORY##*/}|${channel}|xpando_*_amd64.AppImage.zsync"
+          echo "$info"
+          echo "LDAI_UPDATE_INFORMATION=$info" >> "$GITHUB_ENV"
       # The only step that sees the updater signing key (never the install steps above). With
       # `bundle.createUpdaterArtifacts` (tauri.release.conf.json) Tauri signs every update package
       # and writes `<package>.sig` next to it. Key and password come from repository secrets.
@@ -196,6 +212,18 @@ jobs:
           if ! bash scripts/check-deb.sh "staged/xpando_${VERSION}_amd64.deb"; then
             echo "::error::The .deb failed the clean-system check and is left out of this release."
             rm -f "staged/xpando_${VERSION}_amd64.deb" "staged/xpando_${VERSION}_amd64.deb.sig"
+          fi
+      # The .zsync lets AppImage update tools download only what changed. It is made here, under the
+      # name the AppImage is released with (the build used the derived semver). A problem with it
+      # must not cost the release its AppImage, so a failure is shown as an error and the AppImage
+      # is released without a .zsync (the in-app updater does not use it). deb-check.yml makes
+      # the same checks on pull requests, where a failure does stop the build.
+      - name: Write the AppImage's .zsync
+        if: runner.os == 'Linux'
+        run: |
+          if ! bash scripts/make-appimage-zsync.sh "staged/xpando_${VERSION}_amd64.AppImage" "$LDAI_UPDATE_INFORMATION"; then
+            echo "::error::The AppImage's .zsync could not be made; the AppImage is released without it."
+            rm -f "staged/xpando_${VERSION}_amd64.AppImage.zsync"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
