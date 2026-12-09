@@ -9,6 +9,7 @@ on:
     paths:
       - ".github/workflows/deb-check.yml"
       - "scripts/check-deb.sh"
+      - "scripts/make-appimage-zsync.sh"
       - "scripts/stage-linux-libs.sh"
       - "scripts/build-engine.sh"
       - "xpando-app/src-tauri/tauri.release.conf.json"
@@ -53,7 +54,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libssl-dev libxdo-dev \
-            libayatana-appindicator3-dev librsvg2-dev
+            libayatana-appindicator3-dev librsvg2-dev zsync
       - name: Install Linux libraries for the engine
         run: |
           sudo apt-get install -y libx11-dev libxtst-dev libxkbcommon-dev libdbus-1-dev 'libwxgtk3.*-dev'
@@ -64,6 +65,12 @@ jobs:
       - name: Install frontend dependencies (lockfile only, no install scripts)
         working-directory: xpando-app
         run: npm ci --ignore-scripts
+      # The AppImage update information a stable release embeds (see release.yml).
+      - name: Choose the AppImage update information
+        run: |
+          info="gh-releases-zsync|${GITHUB_REPOSITORY%%/*}|${GITHUB_REPOSITORY##*/}|latest|xpando_*_amd64.AppImage.zsync"
+          echo "$info"
+          echo "LDAI_UPDATE_INFORMATION=$info" >> "$GITHUB_ENV"
       # The release config with updater signing off, so no signing key is needed.
       - name: Build the packages
         working-directory: xpando-app
@@ -80,6 +87,13 @@ jobs:
             \( -name '*.deb' -o -name '*.AppImage' \) -exec cp {} out/ \;
           ls -l out
           test -n "$(ls out/*.deb 2>/dev/null)" || { echo "no .deb was produced" >&2; exit 1; }
+      # Unlike the release, a problem here fails the check: the AppImage must carry the update
+      # information and the .zsync must describe it exactly. The .zsync is kept with the packages.
+      - name: Check the AppImage update information and write its .zsync
+        run: |
+          test "$(ls out/*.AppImage 2>/dev/null | wc -l)" -eq 1 || { echo "expected exactly one AppImage" >&2; exit 1; }
+          bash scripts/make-appimage-zsync.sh out/*.AppImage "$LDAI_UPDATE_INFORMATION"
+          ls -l out
       - name: Check the .deb on clean Ubuntu and Debian systems
         run: bash scripts/check-deb.sh out/*.deb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

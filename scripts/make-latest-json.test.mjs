@@ -84,6 +84,23 @@ test("file names are url-encoded", () => {
   assert.ok(m.platforms["windows-x86_64"].url.endsWith("/xpando%201_x64-setup.exe"));
 });
 
+test("the AppImage's .zsync is a release file but never an update package", () => {
+  assert.equal(platformsFor("xpando_1_amd64.AppImage.zsync"), null);
+  assert.equal(platformsFor("xpando_1_aarch64.AppImage.zsync"), null);
+  // Staged next to the AppImage with no .sig of its own: it is neither listed nor refused, and
+  // the AppImage keeps its entry.
+  const dir = mkdtempSync(join(tmpdir(), "xpando-zsync-"));
+  for (const name of ["xpando_2026.11.23_x64-setup.exe", "xpando_2026.11.23_amd64.AppImage"]) {
+    writeFileSync(join(dir, name), "binary");
+    writeFileSync(join(dir, `${name}.sig`), SIG);
+  }
+  writeFileSync(join(dir, "xpando_2026.11.23_amd64.AppImage.zsync"), "zsync: 0.6.2\n");
+  assert.equal(readStaged(dir).length, 3);
+  const m = buildManifest({ files: readStaged(dir), tag: "2026.11.23", pubDate: DATE });
+  assert.deepEqual(Object.keys(m.platforms), ["linux-x86_64", "windows-x86_64"]);
+  assert.ok(m.platforms["linux-x86_64"].url.endsWith("/xpando_2026.11.23_amd64.AppImage"));
+});
+
 test("the command line reads a folder and writes latest.json", () => {
   const dir = mkdtempSync(join(tmpdir(), "xpando-latest-"));
   for (const f of files("2026.11.23").slice(0, 4)) {
