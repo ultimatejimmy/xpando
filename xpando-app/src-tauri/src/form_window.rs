@@ -10,7 +10,10 @@ use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
-use tauri::{AppHandle, LogicalSize, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, LogicalSize, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+};
 
 pub const FORM_FLAG: &str = "--form";
 
@@ -36,14 +39,15 @@ pub fn open(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .to_string();
     app.manage(FormConfig(Mutex::new(config)));
 
-    let mut window = WebviewWindowBuilder::new(app, "form", WebviewUrl::App("index.html?form".into()))
-        .title(title)
-        .inner_size(460.0, 360.0)
-        .min_inner_size(360.0, 200.0)
-        .center()
-        .focused(true)
-        .always_on_top(true)
-        .visible(false); // shown by the page once it has fitted itself to the form
+    let mut window =
+        WebviewWindowBuilder::new(app, "form", WebviewUrl::App("index.html?form".into()))
+            .title(title)
+            .inner_size(460.0, 360.0)
+            .min_inner_size(360.0, 200.0)
+            .center()
+            .focused(true)
+            .always_on_top(true)
+            .visible(false); // shown by the page once it has fitted itself to the form
     if let Some(dir) = crate::portable::webview_dir() {
         window = window.data_directory(dir);
     }
@@ -78,7 +82,10 @@ pub fn form_get(state: State<'_, FormConfig>) -> serde_json::Value {
 #[tauri::command]
 pub fn form_fit(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
     window
-        .set_size(LogicalSize::new(width.clamp(360.0, 900.0), height.clamp(160.0, 900.0)))
+        .set_size(LogicalSize::new(
+            width.clamp(360.0, 900.0),
+            height.clamp(160.0, 900.0),
+        ))
         .map_err(|e| e.to_string())?;
     window.center().map_err(|e| e.to_string())?;
     window.show().map_err(|e| e.to_string())?;

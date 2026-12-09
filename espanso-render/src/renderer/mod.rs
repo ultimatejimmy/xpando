@@ -974,7 +974,9 @@ mod tests {
             options: &Params,
         ) -> crate::extension::form::FormProviderResult {
             // The form gets the phrase text and its own name for the preview.
-            assert!(matches!(options.get("xpando_preview"), Some(Value::String(s)) if s.starts_with("Hi {{form1.who}}")));
+            assert!(
+                matches!(options.get("xpando_preview"), Some(Value::String(s)) if s.starts_with("Hi {{form1.who}}"))
+            );
             assert!(matches!(options.get("xpando_name"), Some(Value::String(s)) if s == "form1"));
             let mut answers = HashMap::new();
             answers.insert("who".to_string(), "Ann".to_string());
@@ -993,14 +995,20 @@ mod tests {
             vars: vec![Variable {
                 name: "form1".to_string(),
                 var_type: "form".to_string(),
-                params: vec![("layout".to_string(), Value::String("Who\n[[who]]".to_string()))]
-                    .into_iter()
-                    .collect::<Params>(),
+                params: vec![(
+                    "layout".to_string(),
+                    Value::String("Who\n[[who]]".to_string()),
+                )]
+                .into_iter()
+                .collect::<Params>(),
                 ..Default::default()
             }],
         };
         let res = renderer.render(&template, &Context::default(), &RenderOptions::default());
-        assert!(matches!(res, RenderResult::Success(ref str) if str == "Hi Ann"), "{res:?}");
+        assert!(
+            matches!(res, RenderResult::Success(ref str) if str == "Hi Ann"),
+            "{res:?}"
+        );
     }
 
     #[test]
@@ -1021,6 +1029,9 @@ mod tests {
             }],
         };
         let res = renderer.render(&template, &Context::default(), &RenderOptions::default());
-        assert!(matches!(res, RenderResult::Success(ref str) if str == "Hi Ann!"), "{res:?}");
+        assert!(
+            matches!(res, RenderResult::Success(ref str) if str == "Hi Ann!"),
+            "{res:?}"
+        );
     }
 }

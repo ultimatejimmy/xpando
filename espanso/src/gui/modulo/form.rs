@@ -57,12 +57,15 @@ impl FormUI for ModuloFormUI<'_> {
         preview: Option<&FormPreview>,
     ) -> anyhow::Result<Option<HashMap<String, String>>> {
         // xpando: its own window first; the native one when that is not available.
-        let result = match super::xpando_form::show(layout, convert_fields_into_object(fields), preview)? {
-            super::xpando_form::Outcome::Answered(answers) => {
-                Ok(if answers.is_empty() { None } else { Some(answers) })
-            }
-            super::xpando_form::Outcome::Unavailable => self.show_native(layout, fields),
-        };
+        let result =
+            match super::xpando_form::show(layout, convert_fields_into_object(fields), preview)? {
+                super::xpando_form::Outcome::Answered(answers) => Ok(if answers.is_empty() {
+                    None
+                } else {
+                    Some(answers)
+                }),
+                super::xpando_form::Outcome::Unavailable => self.show_native(layout, fields),
+            };
 
         let post_form_delay = self.option_provider.get_post_form_delay();
         if post_form_delay > 0 {
@@ -94,7 +97,7 @@ impl ModuloFormUI<'_> {
             .manager
             .invoke(&["form", "-j", "-i", "-"], &json_config)?;
         let json: Result<HashMap<String, String>, _> = serde_json::from_str(&output);
-        let result = match json {
+        match json {
             Ok(json) => {
                 if json.is_empty() {
                     Ok(None)
@@ -103,9 +106,7 @@ impl ModuloFormUI<'_> {
                 }
             }
             Err(error) => Err(error.into()),
-        };
-
-        result
+        }
     }
 }
 

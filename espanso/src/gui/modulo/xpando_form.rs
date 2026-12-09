@@ -116,7 +116,12 @@ pub fn show(
         warn!("the xpando form window reported: {stderr}");
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
-    trace(&format!("window exit={:?} stdout={:?} stderr={:?}", output.status.code(), stdout, stderr));
+    trace(&format!(
+        "window exit={:?} stdout={:?} stderr={:?}",
+        output.status.code(),
+        stdout,
+        stderr
+    ));
     if !output.status.success() || stdout.trim().is_empty() {
         info!("the xpando form window gave no answer, using the native window");
         return Ok(Outcome::Unavailable);

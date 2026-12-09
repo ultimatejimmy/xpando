@@ -29,7 +29,9 @@ fn list_phrases(app: AppHandle) -> Result<Vec<xpando_core::Folder>, String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .on_window_event(|window, event| form_window::on_window_event(window.app_handle(), window.label(), event))
+        .on_window_event(|window, event| {
+            form_window::on_window_event(window.app_handle(), window.label(), event)
+        })
         .setup(|app| {
             if form_window::is_form_mode() {
                 // Only the question window: no main window, no engine.

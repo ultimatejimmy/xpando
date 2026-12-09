@@ -51,7 +51,7 @@ LANG_NAMES = {
 ALLOWLIST = {
     "YAML", "Markdown", "xpando", "regex", "OK",
     # Spelled the same in French, so an identical translation is correct.
-    "1 phrase", "Date", "Description", "Double", "Insertion", "Options", "Orange", "Version {version}",
+    "1 phrase", "Date", "Description", "Format", "Double", "Insertion", "Options", "Orange", "Version {version}",
     "description", "minute", "{count} phrases", "{h} h {m} min", "{n} min", "{n} s",
 }
 
