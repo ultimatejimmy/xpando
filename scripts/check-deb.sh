@@ -23,7 +23,15 @@ if ! apt-cache policy libcap2-bin | grep -q "Candidate: [0-9]"; then
   apt-get -o Acquire::Retries=5 update -qq >/dev/null 2>&1
 fi
 apt-cache policy libcap2-bin | grep -q "Candidate: [0-9]" || { echo "no package lists"; exit 10; }
-apt-get -o Acquire::Retries=5 install -y --no-install-recommends /pkg.deb > /tmp/apt.log 2>&1 || { tail -40 /tmp/apt.log; exit 11; }
+install_deb() { apt-get -o Acquire::Retries=5 install -y --no-install-recommends --fix-missing /pkg.deb > /tmp/apt.log 2>&1; }
+if ! install_deb; then
+  # A mirror can list a package it no longer serves (404). Retry once from the Azure mirror.
+  echo "install failed; retrying from the Azure mirror"
+  tail -5 /tmp/apt.log
+  sed -E -i "s#http://(archive|security)[.]ubuntu[.]com#http://azure.archive.ubuntu.com#g" /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null
+  apt-get -o Acquire::Retries=5 update -qq >/dev/null 2>&1
+  install_deb || { tail -40 /tmp/apt.log; exit 11; }
+fi
 status=0
 for bin in /usr/bin/xpando-engine /usr/bin/xpando-engine-wayland /usr/bin/xpando-app; do
   if ldd "$bin" | grep "not found"; then
