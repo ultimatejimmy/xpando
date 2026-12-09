@@ -14,6 +14,19 @@ use std::process::{Command, Stdio};
 
 use crate::gui::FormPreview;
 
+/// Appends a line to `form-trace.log` in the runtime folder (the engine log is easy to miss).
+fn trace(message: &str) {
+    if let Some(dir) = std::env::var_os("ESPANSO_RUNTIME_DIR") {
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(PathBuf::from(dir).join("form-trace.log"))
+        {
+            let _ = writeln!(file, "{message}");
+        }
+    }
+}
+
 /// What came of trying the app's window.
 pub enum Outcome {
     /// The user answered; an empty map means they cancelled.
@@ -91,12 +104,19 @@ pub fn show(
             return Ok(Outcome::Unavailable);
         }
     }
-    let output = child.wait_with_output()?;
+    let output = match child.wait_with_output() {
+        Ok(output) => output,
+        Err(error) => {
+            trace(&format!("waiting for the window failed: {error}"));
+            return Err(error.into());
+        }
+    };
     let stderr = String::from_utf8_lossy(&output.stderr);
     if !stderr.trim().is_empty() {
         warn!("the xpando form window reported: {stderr}");
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
+    trace(&format!("window exit={:?} stdout={:?} stderr={:?}", output.status.code(), stdout, stderr));
     if !output.status.success() || stdout.trim().is_empty() {
         info!("the xpando form window gave no answer, using the native window");
         return Ok(Outcome::Unavailable);
@@ -105,6 +125,7 @@ pub fn show(
         Ok(answers) => Ok(Outcome::Answered(answers)),
         Err(error) => {
             warn!("the xpando form window answered with something unexpected: {error}");
+            trace(&format!("unexpected answer: {error}"));
             Ok(Outcome::Unavailable)
         }
     }

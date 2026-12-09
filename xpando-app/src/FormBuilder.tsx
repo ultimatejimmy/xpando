@@ -14,7 +14,9 @@ import {
   serializeFields,
   uniqueFieldName,
 } from "./formfields";
+import { DEFAULT_DATE_FORMAT, DEFAULT_TIME_FORMAT } from "./formfields";
 import type { FieldKind, FormField } from "./formfields";
+import { formatWhen } from "./formlogic";
 
 /** Whether the text already has `{{macro.question}}` (spaces inside the braces are allowed). */
 export function answerUsed(body: string, macro: string, question: string): boolean {
@@ -26,7 +28,62 @@ function kindLabels(): Record<FieldKind, string> {
     text: t("Text box"),
     choice: t("Pick one from a list"),
     list: t("Pick several from a list"),
+    date: t("Date"),
+    time: t("Time"),
+    yesno: t("Yes or no"),
   };
+}
+
+const DATE_FORMATS = ["%B %d, %Y", "%m/%d/%Y", "%d/%m/%Y", "%Y-%m-%d", "%A, %B %d", "%b %e"];
+const TIME_FORMATS = ["%I:%M %p", "%H:%M"];
+
+/** How a date or time is written: a few ready choices with today's date as the example, or your own. */
+function FormatPicker({ id, kind, value, onChange }: { id: string; kind: "date" | "time"; value: string; onChange: (v: string) => void }) {
+  const presets = kind === "date" ? DATE_FORMATS : TIME_FORMATS;
+  const [custom, setCustom] = useState(!presets.includes(value));
+  const now = new Date();
+  return (
+    <div className="var-field">
+      <label htmlFor={id}>{t("Written as")}</label>
+      <select
+        id={id}
+        className="field"
+        value={custom ? "" : value}
+        onChange={(e) => {
+          if (e.target.value === "") setCustom(true);
+          else {
+            setCustom(false);
+            onChange(e.target.value);
+          }
+        }}
+      >
+        {presets.map((p) => (
+          <option key={p} value={p}>
+            {formatWhen(p, now)}
+          </option>
+        ))}
+        <option value="">{t("Something else…")}</option>
+      </select>
+      {custom && (
+        <>
+          <input
+            className="field mono"
+            aria-label={t("Format")}
+            value={value}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => onChange(e.target.value)}
+          />
+          <p className="var-hint">
+            <Info size={16} aria-hidden="true" />
+            {t("Example: {example}. %Y year, %m month, %d day, %B month name, %A weekday, %H hour, %I hour (12), %M minute, %p AM/PM.", {
+              example: formatWhen(value, now),
+            })}
+          </p>
+        </>
+      )}
+    </div>
+  );
 }
 
 /** The name box: applied on leaving it or Enter, so the layout is never half-renamed. */
@@ -170,9 +227,16 @@ export function FormBuilder({
 
   function setKind(i: number, kind: FieldKind) {
     const f = fields[i];
+    const listy = kind === "choice" || kind === "list";
+    // A start value only means something for the kind it was made for.
+    const keepDefault = kind === f.kind || (f.kind === "text" && kind === "text") || (listy && (f.kind === "choice" || f.kind === "list"));
     patch(i, {
       kind,
-      values: kind !== "text" && f.values.length === 0 ? ["Option 1", "Option 2"] : f.values,
+      default: keepDefault ? f.default : "",
+      values: listy && f.values.length === 0 ? ["Option 1", "Option 2"] : f.values,
+      format: kind === "date" ? f.format || DEFAULT_DATE_FORMAT : kind === "time" ? f.format || DEFAULT_TIME_FORMAT : f.format,
+      yesText: kind === "yesno" && f.yesText === "" && f.noText === "" ? "Yes" : f.yesText,
+      display: kind === "choice" ? f.display : "",
     });
   }
 
@@ -310,7 +374,35 @@ export function FormBuilder({
                   )}
                 </div>
               )}
-              {f.kind === "text" ? (
+              {f.kind === "date" || f.kind === "time" ? (
+                <>
+                  <FormatPicker id={`${id}-format`} kind={f.kind} value={f.format} onChange={(v) => patch(i, { format: v })} />
+                  <div className="var-check">
+                    <input
+                      id={`${id}-now`}
+                      type="checkbox"
+                      checked={f.default === (f.kind === "date" ? "today" : "now")}
+                      onChange={(e) => patch(i, { default: e.target.checked ? (f.kind === "date" ? "today" : "now") : "" })}
+                    />
+                    <label htmlFor={`${id}-now`}>{f.kind === "date" ? t("Start with today's date") : t("Start with the current time")}</label>
+                  </div>
+                </>
+              ) : f.kind === "yesno" ? (
+                <>
+                  <div className="var-field">
+                    <label htmlFor={`${id}-yes`}>{t("Put this in the text for Yes")}</label>
+                    <input id={`${id}-yes`} className="field" value={f.yesText} autoComplete="off" onChange={(e) => patch(i, { yesText: e.target.value })} />
+                  </div>
+                  <div className="var-field">
+                    <label htmlFor={`${id}-no`}>{t("Put this in the text for No (can be empty)")}</label>
+                    <input id={`${id}-no`} className="field" value={f.noText} autoComplete="off" onChange={(e) => patch(i, { noText: e.target.value })} />
+                  </div>
+                  <div className="var-check">
+                    <input id={`${id}-yesfirst`} type="checkbox" checked={f.default === "yes"} onChange={(e) => patch(i, { default: e.target.checked ? "yes" : "" })} />
+                    <label htmlFor={`${id}-yesfirst`}>{t("Start on Yes")}</label>
+                  </div>
+                </>
+              ) : f.kind === "text" ? (
                 <>
                   <div className="var-field">
                     <label htmlFor={`${id}-default`}>{t("Starts with")}</label>
@@ -365,6 +457,21 @@ export function FormBuilder({
                       {f.default !== "" && !f.values.includes(f.default) && <option value={f.default}>{f.default}</option>}
                     </select>
                   </div>
+                  {f.kind === "choice" && (
+                    <div className="var-field">
+                      <label htmlFor={`${id}-display`}>{t("Show the options as")}</label>
+                      <select
+                        id={`${id}-display`}
+                        className="field"
+                        value={f.display}
+                        onChange={(e) => patch(i, { display: e.target.value as FormField["display"] })}
+                      >
+                        <option value="">{t("Automatic (buttons when there are few)")}</option>
+                        <option value="buttons">{t("Buttons")}</option>
+                        <option value="dropdown">{t("Drop-down list")}</option>
+                      </select>
+                    </div>
+                  )}
                   {f.kind === "list" && (
                     <div className="var-field">
                       <label htmlFor={`${id}-sep`}>{t("Put this between the picked options")}</label>

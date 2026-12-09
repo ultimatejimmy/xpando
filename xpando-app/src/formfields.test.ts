@@ -32,7 +32,18 @@ test("reads the usual shape", () => {
   );
   assert.ok(f);
   assert.equal(f.length, 3);
-  assert.deepEqual(f[0], { name: "name", kind: "text", default: "Ann", multiline: true, values: [], separator: "" });
+  assert.deepEqual(f[0], {
+    name: "name",
+    kind: "text",
+    default: "Ann",
+    multiline: true,
+    values: [],
+    separator: "",
+    format: "",
+    yesText: "",
+    noText: "",
+    display: "",
+  });
   assert.deepEqual(f[1].values, ["a", "it's"]);
   assert.equal(f[1].default, "a");
   assert.deepEqual(f[2].values, ["x", "y, z"]);
@@ -120,4 +131,40 @@ test("other layouts are left to the user", () => {
   assert.equal(parseLayout("one\ntwo\n[[a]]"), null);
   assert.equal(parseLayout("[[a]]\n\n[[a]]"), null);
   assert.equal(parseLayout("[[a]]\n\nlater text"), null);
+});
+
+test("date, time, yes/no and drop-down settings round-trip", () => {
+  const raw = [
+    "when:",
+    "  type: text",
+    "  input: date",
+    '  default: "today"',
+    '  format: "%Y-%m-%d"',
+    "at:",
+    "  type: text",
+    "  input: time",
+    '  format: "%H:%M"',
+    "ok:",
+    "  type: text",
+    "  input: yesno",
+    '  yes_text: "attached"',
+    '  no_text: ""',
+    "pick:",
+    "  type: choice",
+    '  display: "dropdown"',
+    "  values:",
+    '    - "a"',
+    '    - "b"',
+  ].join("\n");
+  const fields = parseFields(raw);
+  assert.ok(fields);
+  assert.deepEqual(fields.map((x) => x.kind), ["date", "time", "yesno", "choice"]);
+  assert.equal(fields[0].format, "%Y-%m-%d");
+  assert.equal(fields[2].yesText, "attached");
+  assert.equal(fields[3].display, "dropdown");
+  assert.equal(serializeFields(fields), raw);
+});
+
+test("an input kind on a pick list is not understood", () => {
+  assert.equal(parseFields("x:\n  type: choice\n  input: date\n  values: []"), null);
 });

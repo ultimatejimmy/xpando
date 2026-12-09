@@ -220,6 +220,14 @@ export function analyzeItems(items: VarSpec[], body: string): string[] {
   }
   for (const s of items) {
     if (s.type !== "form") continue;
+    if (new RegExp(String.raw`\{\{\s*${s.name}\s*\}\}`).test(body)) {
+      out.push(
+        t("{name} on its own does not work for a form. Use one of its answers, like {example}.", {
+          name: `{{${s.name}}}`,
+          example: `{{${s.name}.question}}`,
+        }),
+      );
+    }
     const raw = getParam(s, "fields");
     const names = raw ? (parseFields(raw.t === "list" ? raw.v.join("\n") : raw.v) ?? []).map((f) => f.name) : [];
     if (names.length > 0 && !names.some((n) => answerUsed(body, s.name, n))) {
@@ -803,6 +811,11 @@ export function useVars(opts: UseVarsOptions): VarsApi {
       return;
     }
     const name = addItem(m.make, m.baseName);
+    if (m.id === "form") {
+      // A form has no single value: its answers go in the text one by one (`{{form.question}}`).
+      setAnnounce(t("Added a {label} macro named {name}. Put its answers in the text with the buttons on each question.", { label: m.label, name }));
+      return;
+    }
     insertAtCursor(`{{${name}}}`);
     setAnnounce(t("Inserted {variable} and added a {label} macro named {name}.", { variable: `{{${name}}}`, label: m.label, name }));
   }

@@ -16,7 +16,11 @@
  * the caller can keep the text as it is and let the user edit it as YAML instead of losing it.
  */
 
-export type FieldKind = "text" | "choice" | "list";
+/** `date`, `time` and `yesno` are text questions the engine knows (`type: text`) with an `input:` for xpando's window. */
+export type FieldKind = "text" | "choice" | "list" | "date" | "time" | "yesno";
+
+export const DEFAULT_DATE_FORMAT = "%B %d, %Y";
+export const DEFAULT_TIME_FORMAT = "%I:%M %p";
 
 export interface FormField {
   name: string;
@@ -28,10 +32,17 @@ export interface FormField {
   values: string[];
   /** List fields only: what goes between the picked options; empty means espanso's `, `. */
   separator: string;
+  /** Date and time: how the answer is written (strftime style, like the date macro). */
+  format: string;
+  /** Yes/no: the text for each answer (either may be empty). */
+  yesText: string;
+  noText: string;
+  /** Pick one: "buttons", "dropdown", or empty to choose by the number of options. */
+  display: "" | "buttons" | "dropdown";
 }
 
 export const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const KEYS = ["type", "default", "multiline", "values", "separator"];
+const KEYS = ["type", "default", "multiline", "values", "separator", "input", "format", "yes_text", "no_text", "display"];
 
 export function newField(name: string, kind: FieldKind = "text"): FormField {
   return {
@@ -39,8 +50,12 @@ export function newField(name: string, kind: FieldKind = "text"): FormField {
     kind,
     default: "",
     multiline: false,
-    values: kind === "text" ? [] : ["Option 1", "Option 2"],
+    values: kind === "choice" || kind === "list" ? ["Option 1", "Option 2"] : [],
     separator: "",
+    format: kind === "date" ? DEFAULT_DATE_FORMAT : kind === "time" ? DEFAULT_TIME_FORMAT : "",
+    yesText: kind === "yesno" ? "Yes" : "",
+    noText: "",
+    display: "",
   };
 }
 
@@ -132,6 +147,10 @@ export function parseFields(raw: string): FormField[] | null {
     i++;
     const field = newField(name);
     field.values = [];
+    field.format = "";
+    field.yesText = "";
+    field.noText = "";
+    let input = "";
     let childIndent = -1;
     const seen = new Set<string>();
     while (i < body.length && indentOf(body[i]) > base) {
@@ -165,18 +184,33 @@ export function parseFields(raw: string): FormField[] | null {
       const v = scalar(rest);
       if (v === null || rest === "") {
         // `default:` with nothing is an empty default; any other key needs a value.
-        if (key === "default" && rest === "") continue;
+        if ((key === "default" || key === "yes_text" || key === "no_text") && rest === "") continue;
         return null;
       }
       if (key === "type") {
         if (v !== "text" && v !== "choice" && v !== "list") return null;
         field.kind = v;
+      } else if (key === "input") {
+        if (v !== "date" && v !== "time" && v !== "yesno") return null;
+        input = v;
+      } else if (key === "format") field.format = v;
+      else if (key === "yes_text") field.yesText = v;
+      else if (key === "no_text") field.noText = v;
+      else if (key === "display") {
+        if (v !== "buttons" && v !== "dropdown") return null;
+        field.display = v;
       } else if (key === "default") field.default = v;
       else if (key === "separator") field.separator = v;
       else if (key === "multiline") {
         if (v !== "true" && v !== "false") return null;
         field.multiline = v === "true";
       }
+    }
+    if (input !== "") {
+      if (field.kind !== "text") return null;
+      field.kind = input as FieldKind;
+      if (input === "date" && field.format === "") field.format = DEFAULT_DATE_FORMAT;
+      if (input === "time" && field.format === "") field.format = DEFAULT_TIME_FORMAT;
     }
     fields.push(field);
   }
@@ -197,11 +231,20 @@ export function serializeFields(fields: FormField[]): string {
     if (!FIELD_NAME.test(f.name) || seen.has(f.name)) continue;
     seen.add(f.name);
     out.push(`${f.name}:`);
-    out.push(`  type: ${f.kind}`);
+    const engineType = f.kind === "choice" || f.kind === "list" ? f.kind : "text";
+    out.push(`  type: ${engineType}`);
+    if (f.kind === "date" || f.kind === "time" || f.kind === "yesno") out.push(`  input: ${f.kind}`);
     if (f.default !== "") out.push(`  default: ${dq(f.default)}`);
+    if (f.kind === "date") out.push(`  format: ${dq(f.format || DEFAULT_DATE_FORMAT)}`);
+    if (f.kind === "time") out.push(`  format: ${dq(f.format || DEFAULT_TIME_FORMAT)}`);
+    if (f.kind === "yesno") {
+      out.push(`  yes_text: ${dq(f.yesText)}`);
+      out.push(`  no_text: ${dq(f.noText)}`);
+    }
+    if (f.kind === "choice" && f.display !== "") out.push(`  display: ${dq(f.display)}`);
     if (f.kind === "text" && f.multiline) out.push("  multiline: true");
     if (f.kind === "list" && f.separator !== "") out.push(`  separator: ${dq(f.separator)}`);
-    if (f.kind !== "text") {
+    if (f.kind === "choice" || f.kind === "list") {
       if (f.values.length === 0) out.push("  values: []");
       else {
         out.push("  values:");

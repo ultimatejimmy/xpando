@@ -34,7 +34,7 @@ function Form({ config }: { config: FormConfig }) {
   const root = useRef<HTMLFormElement>(null);
 
   const texts = useMemo(
-    () => Object.fromEntries(Object.entries(fields).map(([n, f]) => [n, answerText(f, answers[n] ?? "")])),
+    () => Object.fromEntries(Object.entries(fields).map(([n, f]) => [n, answerText(f, answers[n] ?? "", navigator.language)])),
     [fields, answers],
   );
   const preview = config.preview ? previewText(config.preview.body, config.preview.name, texts) : null;
@@ -94,6 +94,31 @@ function Form({ config }: { config: FormConfig }) {
                 ) : (
                   <input id={id} className="fw-input" value={value as string} autoComplete="off" onChange={(e) => set(row.name, e.target.value)} />
                 ))}
+              {(f.type === "date" || f.type === "time") && (
+                <input
+                  id={id}
+                  type={f.type}
+                  className="fw-input"
+                  value={value as string}
+                  onChange={(e) => set(row.name, e.target.value)}
+                />
+              )}
+              {f.type === "yesno" && (
+                <div className="fw-chips" role="radiogroup" aria-labelledby={row.label ? `${id}-l` : undefined}>
+                  {(["yes", "no"] as const).map((v) => (
+                    <button
+                      type="button"
+                      key={v}
+                      role="radio"
+                      aria-checked={value === v}
+                      className={`fw-chip${value === v ? " is-on" : ""}`}
+                      onClick={() => set(row.name, v)}
+                    >
+                      {v === "yes" ? t("Yes") : t("No")}
+                    </button>
+                  ))}
+                </div>
+              )}
               {f.type === "choice" &&
                 (fitsAsButtons(f) ? (
                   <div className="fw-chips" role="radiogroup" aria-labelledby={row.label ? `${id}-l` : undefined}>

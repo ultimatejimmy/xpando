@@ -48,3 +48,29 @@ test("the preview puts in this form's answers only", () => {
     "Hi Maya, today {{form.nope}} {{date}} {{other.who}}",
   );
 });
+
+test("date, time and yes/no questions", () => {
+  const now = new Date(2026, 11, 9, 15, 5);
+  const date = normalize({ type: "text", input: "date", format: "%b %e, %Y", default: "today" });
+  assert.equal(date.type, "date");
+  assert.equal(initialAnswer(date, now), "2026-12-09");
+  assert.equal(answerText(date, "2026-12-09", "en-US"), "Dec 9, 2026");
+  assert.equal(answerText(date, ""), "");
+  const time = normalize({ type: "text", input: "time", format: "%I:%M %p", default: "now" });
+  assert.equal(initialAnswer(time, now), "15:05");
+  assert.equal(answerText(time, "15:05"), "03:05 PM");
+  assert.equal(answerText(time, "00:30"), "12:30 AM");
+  const yn = normalize({ type: "text", input: "yesno", yes_text: "attached", no_text: "" });
+  assert.equal(initialAnswer(yn), "no");
+  assert.equal(answerText(yn, "yes"), "attached");
+  assert.equal(answerText(yn, "no"), "");
+  assert.equal(initialAnswer(normalize({ type: "text", input: "yesno", default: "yes" })), "yes");
+});
+
+test("drop-down display can be forced either way", () => {
+  const few = normalize({ type: "choice", values: ["a", "b"], display: "dropdown" });
+  assert.equal(fitsAsButtons(few), false);
+  const many = normalize({ type: "choice", values: ["a", "b", "c", "d", "e", "f", "g", "h"], display: "buttons" });
+  assert.equal(fitsAsButtons(many), true);
+  assert.equal(fitsAsButtons(normalize({ type: "choice", values: ["a", "b"] })), true);
+});

@@ -118,20 +118,45 @@ struct ModuloFormConfig<'a> {
     max_form_height: usize,
 }
 
+/// Adds a question's extra settings (never overriding the ones already there) to its JSON.
+fn with_extra(mut value: Value, extra: &HashMap<String, String>) -> Value {
+    if let Some(obj) = value.as_object_mut() {
+        for (key, v) in extra {
+            obj.entry(key.clone())
+                .or_insert_with(|| Value::String(v.clone()));
+        }
+    }
+    value
+}
+
 fn convert_fields_into_object(fields: &HashMap<String, FormField>) -> Map<String, Value> {
     let mut obj = Map::new();
     for (name, field) in fields {
         let value = match field {
-            FormField::Text { default, multiline } => json!({
-              "type": "text",
-              "default": default,
-              "multiline": multiline,
-            }),
-            FormField::Choice { default, values } => json!({
-              "type": "choice",
-              "default": default,
-              "values": values,
-            }),
+            FormField::Text {
+                default,
+                multiline,
+                extra,
+            } => with_extra(
+                json!({
+                  "type": "text",
+                  "default": default,
+                  "multiline": multiline,
+                }),
+                extra,
+            ),
+            FormField::Choice {
+                default,
+                values,
+                extra,
+            } => with_extra(
+                json!({
+                  "type": "choice",
+                  "default": default,
+                  "values": values,
+                }),
+                extra,
+            ),
             FormField::List {
                 default,
                 values,

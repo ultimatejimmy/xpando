@@ -964,4 +964,63 @@ mod tests {
         let res = renderer.render(&template, &Context::default(), &RenderOptions::default());
         assert!(matches!(res, RenderResult::Success(str) if str == "hello {{var}}"));
     }
+
+    struct StubForm;
+    impl crate::extension::form::FormProvider for StubForm {
+        fn show(
+            &self,
+            _layout: &str,
+            _fields: &Params,
+            options: &Params,
+        ) -> crate::extension::form::FormProviderResult {
+            // The form gets the phrase text and its own name for the preview.
+            assert!(matches!(options.get("xpando_preview"), Some(Value::String(s)) if s.starts_with("Hi {{form1.who}}")));
+            assert!(matches!(options.get("xpando_name"), Some(Value::String(s)) if s == "form1"));
+            let mut answers = HashMap::new();
+            answers.insert("who".to_string(), "Ann".to_string());
+            crate::extension::form::FormProviderResult::Success(answers)
+        }
+    }
+
+    #[test]
+    fn form_answers_reach_the_text_and_the_preview_is_given() {
+        let provider = StubForm;
+        let form = crate::extension::form::FormExtension::new(&provider);
+        let renderer = DefaultRenderer::new(vec![&form]);
+        let template = Template {
+            ids: vec!["id".to_string()],
+            body: "Hi {{form1.who}}".to_string(),
+            vars: vec![Variable {
+                name: "form1".to_string(),
+                var_type: "form".to_string(),
+                params: vec![("layout".to_string(), Value::String("Who\n[[who]]".to_string()))]
+                    .into_iter()
+                    .collect::<Params>(),
+                ..Default::default()
+            }],
+        };
+        let res = renderer.render(&template, &Context::default(), &RenderOptions::default());
+        assert!(matches!(res, RenderResult::Success(ref str) if str == "Hi Ann"), "{res:?}");
+    }
+
+    #[test]
+    fn form_used_without_an_answer_name_inserts_nothing() {
+        let provider = StubForm;
+        let form = crate::extension::form::FormExtension::new(&provider);
+        let renderer = DefaultRenderer::new(vec![&form]);
+        let template = Template {
+            ids: vec!["id".to_string()],
+            body: "Hi {{form1.who}}{{form1}}!".to_string(),
+            vars: vec![Variable {
+                name: "form1".to_string(),
+                var_type: "form".to_string(),
+                params: vec![("layout".to_string(), Value::String("[[who]]".to_string()))]
+                    .into_iter()
+                    .collect::<Params>(),
+                ..Default::default()
+            }],
+        };
+        let res = renderer.render(&template, &Context::default(), &RenderOptions::default());
+        assert!(matches!(res, RenderResult::Success(ref str) if str == "Hi Ann!"), "{res:?}");
+    }
 }

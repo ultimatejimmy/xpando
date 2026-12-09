@@ -59,10 +59,14 @@ pub enum FormField {
     Text {
         default: Option<String>,
         multiline: bool,
+        /// xpando: other settings of the question (`input`, `format`, `yes`, `no`), for its own window.
+        extra: HashMap<String, String>,
     },
     Choice {
         default: Option<String>,
         values: Vec<String>,
+        /// xpando: other settings of the question (`display`).
+        extra: HashMap<String, String>,
     },
     List {
         default: Option<String>,
