@@ -19,7 +19,7 @@
 
 use crate::{renderer::RendererError, ExtensionOutput, Params, Scope, Value};
 use anyhow::Result;
-use log::error;
+use log::warn;
 use regex::Captures;
 
 use super::VAR_REGEX;
@@ -80,10 +80,9 @@ pub fn render_variables(body: &str, scope: &Scope) -> Result<String> {
                             let var_subname = var_subname.as_str();
                             results.get(var_subname).map_or("", |value| value)
                         } else {
-                            error!("nested name missing from multi-value variable: {var_name}");
-                            replacing_error = Some(RendererError::MissingVariable(format!(
-                                "nested name missing from multi-value variable: {var_name}"
-                            )));
+                            // xpando: a form has no single value to put here. Insert nothing and
+                            // carry on (the app warns about it) rather than losing the expansion.
+                            warn!("nested name missing from multi-value variable: {var_name}");
                             ""
                         }
                     }

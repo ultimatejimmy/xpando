@@ -25,7 +25,7 @@ use espanso_render::{
 };
 use log::error;
 
-use crate::gui::{FormField, FormUI};
+use crate::gui::{FormField, FormPreview, FormUI};
 
 pub struct FormProviderAdapter<'a> {
     form_ui: &'a dyn FormUI,
@@ -38,9 +38,16 @@ impl<'a> FormProviderAdapter<'a> {
 }
 
 impl FormProvider for FormProviderAdapter<'_> {
-    fn show(&self, layout: &str, fields: &Params, _: &Params) -> FormProviderResult {
+    fn show(&self, layout: &str, fields: &Params, options: &Params) -> FormProviderResult {
         let fields = convert_fields(fields);
-        match self.form_ui.show(layout, &fields) {
+        let preview = match (options.get("xpando_preview"), options.get("xpando_name")) {
+            (Some(Value::String(body)), Some(Value::String(name))) => Some(FormPreview {
+                body: body.clone(),
+                name: name.clone(),
+            }),
+            _ => None,
+        };
+        match self.form_ui.show(layout, &fields, preview.as_ref()) {
             Ok(Some(results)) => FormProviderResult::Success(results),
             Ok(None) => FormProviderResult::Aborted,
             Err(err) => FormProviderResult::Error(err),
@@ -65,6 +72,10 @@ fn convert_fields(fields: &Params) -> HashMap<String, FormField> {
                             .get("values")
                             .and_then(|v| extract_values(v, params.get("trim_string_values")))
                             .unwrap_or_default(),
+                        extra: extra_settings(
+                            params,
+                            &["type", "default", "values", "trim_string_values"],
+                        ),
                     })
                 }
                 Some(Value::String(field_type)) if field_type == "list" => Some(FormField::List {
@@ -93,6 +104,7 @@ fn convert_fields(fields: &Params) -> HashMap<String, FormField> {
                         .and_then(|val| val.as_bool())
                         .copied()
                         .unwrap_or(false),
+                    extra: extra_settings(params, &["type", "default", "multiline"]),
                 }),
             }
         }
@@ -104,6 +116,19 @@ fn convert_fields(fields: &Params) -> HashMap<String, FormField> {
         }
     }
     out
+}
+
+/// xpando: the settings of a question the engine does not know itself (text and true/false only).
+fn extra_settings(params: &Params, known: &[&str]) -> HashMap<String, String> {
+    params
+        .iter()
+        .filter(|(key, _)| !known.contains(&key.as_str()))
+        .filter_map(|(key, value)| match value {
+            Value::String(s) => Some((key.clone(), s.clone())),
+            Value::Bool(b) => Some((key.clone(), b.to_string())),
+            _ => None,
+        })
+        .collect()
 }
 
 fn extract_values(value: &Value, trim_string_values: Option<&Value>) -> Option<Vec<String>> {

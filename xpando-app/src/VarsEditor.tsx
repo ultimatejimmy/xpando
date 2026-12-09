@@ -24,6 +24,8 @@ import {
   X,
 } from "lucide-react";
 import { useAdvanced } from "./AdvancedPanels";
+import { FormBuilder, answerUsed } from "./FormBuilder";
+import { parseFields } from "./formfields";
 import type { RichHandle } from "./richtextUtil";
 import { placeholders, removePlaceholders, renameInText, sortByDependency, usedBy } from "./varorder";
 import "./vars.css";
@@ -66,6 +68,12 @@ function typeLabels(): Record<string, string> {
     set_clipboard: t("Set the clipboard"),
   };
 }
+
+/** What the form builder needs from the phrase: its text, and a way to put text in it. */
+const PhraseTextContext = createContext<{ body: string; insert: ((snippet: string) => void) | null }>({
+  body: "",
+  insert: null,
+});
 
 /** Whether to show the file's own names (YAML keys, type names) next to the plain labels. */
 const AdvancedContext = createContext(false);
@@ -191,7 +199,7 @@ export function validateItems(items: VarSpec[]): (string | null)[] {
       case "script":
         return noList("args") ? t("Enter the program to run.") : null;
       case "form":
-        return blank("layout") ? t("Enter the form layout.") : null;
+        return blank("layout") ? t("Add at least one question.") : null;
       default:
         return null;
     }
@@ -207,6 +215,26 @@ export function analyzeItems(items: VarSpec[], body: string): string[] {
       seen.add(n);
       out.push(
         t("The text uses {name}, but this phrase has no macro with that name. That only works if a global macro provides it.", { name: `{{${n}}}` }),
+      );
+    }
+  }
+  for (const s of items) {
+    if (s.type !== "form") continue;
+    if (new RegExp(String.raw`\{\{\s*${s.name}\s*\}\}`).test(body)) {
+      out.push(
+        t("{name} on its own does not work for a form. Use one of its answers, like {example}.", {
+          name: `{{${s.name}}}`,
+          example: `{{${s.name}.question}}`,
+        }),
+      );
+    }
+    const raw = getParam(s, "fields");
+    const names = raw ? (parseFields(raw.t === "list" ? raw.v.join("\n") : raw.v) ?? []).map((f) => f.name) : [];
+    if (names.length > 0 && !names.some((n) => answerUsed(body, s.name, n))) {
+      out.push(
+        t("The form {name} asks questions, but the text never uses an answer. Use “Put it in the text” on a question.", {
+          name: `{{${s.name}}}`,
+        }),
       );
     }
   }
@@ -783,6 +811,11 @@ export function useVars(opts: UseVarsOptions): VarsApi {
       return;
     }
     const name = addItem(m.make, m.baseName);
+    if (m.id === "form") {
+      // A form has no single value: its answers go in the text one by one (`{{form.question}}`).
+      setAnnounce(t("Added a {label} macro named {name}. Put its answers in the text with the buttons on each question.", { label: m.label, name }));
+      return;
+    }
     insertAtCursor(`{{${name}}}`);
     setAnnounce(t("Inserted {variable} and added a {label} macro named {name}.", { variable: `{{${name}}}`, label: m.label, name }));
   }
@@ -801,6 +834,7 @@ export function useVars(opts: UseVarsOptions): VarsApi {
     ) : null;
 
   const section = (
+    <PhraseTextContext.Provider value={{ body, insert: bodyEditable ? insertAtCursor : null }}>
     <VarsSection
       state={state}
       loadError={loadError}
@@ -825,6 +859,7 @@ export function useVars(opts: UseVarsOptions): VarsApi {
       canInsert={menu !== null}
       sectionId={sectionId}
     />
+    </PhraseTextContext.Provider>
   );
 
   return { menu, section, dirty, editable, problems, warnings, specs: editable ? specs : null, commitPendingName };
@@ -1720,6 +1755,7 @@ function ShellOptions({ item, set, uid, ignoreError }: { item: Item; set: SetIte
 
 function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string }) {
   const opt = (key: string, v: string) => set((it) => withParam(it, key, v === "" ? null : text(v)));
+  const phrase = useContext(PhraseTextContext);
   switch (item.type) {
     case "date":
       return <DateFields item={item} set={set} uid={uid} />;
@@ -1826,30 +1862,33 @@ function TypeFields({ item, set, uid }: { item: Item; set: SetItem; uid: string 
       const fields = getParam(item, "fields");
       return (
         <>
-          <TextField
-            id={`${uid}-layout`}
-            label={t("What the form looks like")}
-            yamlKey="layout"
-            multiline
-            rows={4}
-            mono={false}
-            value={textOf(item, "layout")}
-            onChange={(v) => set((it) => withParam(it, "layout", text(v)))}
-            hint={t("Write the text of the form and put [[name]] where an answer goes.")}
-          />
-          <TextField
-            id={`${uid}-fields`}
-            label={t("The questions (written as YAML)")}
-            yamlKey="fields"
-            multiline
-            rows={6}
-            value={fields ? (fields.t === "list" ? fields.v.join("\n") : fields.v) : ""}
-            onChange={(v) => set((it) => withParam(it, "fields", v.trim() === "" ? null : { t: "raw", v }))}
-            hint={
-              <>
-                {t("One entry per [[name]] in the layout. For example a line")} <code>name:</code>{" "}
-                {t("and below it, indented,")} <code>type: text</code>.
-              </>
+          <FormBuilder
+            macroName={item.name}
+            body={phrase.body}
+            insert={phrase.insert}
+            layout={textOf(item, "layout")}
+            fieldsRaw={fields ? (fields.t === "list" ? fields.v.join("\n") : fields.v) : ""}
+            onChange={(layout, yaml) =>
+              set((it) =>
+                withParam(withParam(it, "layout", text(layout)), "fields", yaml.trim() === "" ? null : { t: "raw", v: yaml }),
+              )
+            }
+            fallback={
+              <TextField
+                id={`${uid}-fields`}
+                label={t("The questions (written as YAML)")}
+                yamlKey="fields"
+                multiline
+                rows={6}
+                value={fields ? (fields.t === "list" ? fields.v.join("\n") : fields.v) : ""}
+                onChange={(v) => set((it) => withParam(it, "fields", v.trim() === "" ? null : { t: "raw", v }))}
+                hint={
+                  <>
+                    {t("One entry per [[name]] in the layout. For example a line")} <code>name:</code>{" "}
+                    {t("and below it, indented,")} <code>type: text</code>.
+                  </>
+                }
+              />
             }
           />
         </>

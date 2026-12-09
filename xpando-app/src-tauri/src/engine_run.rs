@@ -154,6 +154,8 @@ fn base_command(app: &AppHandle, engine: &Path) -> Result<Command, String> {
     cmd.env("ESPANSO_CONFIG_DIR", data)
         .env("ESPANSO_RUNTIME_DIR", runtime)
         .env("XPANDO_STATS_DIR", stats_dir(app)?)
+        // The engine opens its question forms in this app (see `xpando_form` in the engine).
+        .env("XPANDO_APP_EXE", app_exe()?)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

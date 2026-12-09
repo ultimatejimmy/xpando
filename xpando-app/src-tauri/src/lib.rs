@@ -6,6 +6,7 @@ mod edit;
 mod engine;
 mod engine_run;
 mod folders;
+mod form_window;
 mod portable;
 #[cfg(windows)]
 mod portable_update;
@@ -15,7 +16,7 @@ mod update;
 mod vars;
 mod yamledit;
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 /// Reads every match file in xpando's data folder into folders of phrases (read-only).
 #[tauri::command]
@@ -28,7 +29,14 @@ fn list_phrases(app: AppHandle) -> Result<Vec<xpando_core::Folder>, String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .on_window_event(|window, event| {
+            form_window::on_window_event(window.app_handle(), window.label(), event)
+        })
         .setup(|app| {
+            if form_window::is_form_mode() {
+                // Only the question window: no main window, no engine.
+                return form_window::open(app);
+            }
             let handle = app.handle().clone();
             data::repair_old_samples(&handle);
             // A portable copy that just updated itself: delete the files it moved aside.
@@ -71,6 +79,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             list_phrases,
+            form_window::form_get,
+            form_window::form_fit,
+            form_window::form_done,
             data::data_info,
             data::import_offer,
             data::import_espanso,
